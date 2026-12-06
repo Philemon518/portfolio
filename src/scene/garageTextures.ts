@@ -3,6 +3,7 @@ import * as THREE from 'three';
 
 export interface GarageTextures {
   floor: THREE.CanvasTexture;
+  surfaceGrain: THREE.CanvasTexture;
   pegboard: THREE.CanvasTexture;
   cardboardFront: THREE.CanvasTexture;
   newYorkPlate: THREE.CanvasTexture;
@@ -105,15 +106,29 @@ function drawMountSlot(
   strokeRoundRect(ctx, x, y, width, height, radius);
 }
 
+function createSurfaceGrain() {
+  const texture = createCanvasTexture(256, 256, (ctx, w, h) => {
+    const data = ctx.createImageData(w, h);
+    for (let i = 0; i < data.data.length; i += 4) {
+      const value = 100 + Math.random() * 50;
+      data.data[i] = data.data[i + 1] = data.data[i + 2] = value;
+      data.data[i + 3] = 255;
+    }
+    ctx.putImageData(data, 0, 0);
+  }, [36, 36]);
+  texture.colorSpace = THREE.NoColorSpace;
+  return texture;
+}
+
 function createFloorTexture() {
   return createCanvasTexture(
     1024,
     1024,
     (ctx, width, height) => {
       const gradient = ctx.createLinearGradient(0, 0, width, height);
-      gradient.addColorStop(0, '#7d6958');
-      gradient.addColorStop(0.5, '#665344');
-      gradient.addColorStop(1, '#3c3026');
+      gradient.addColorStop(0, '#74776d');
+      gradient.addColorStop(0.5, '#676a62');
+      gradient.addColorStop(1, '#52574f');
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, width, height);
 
@@ -407,6 +422,7 @@ export function useGarageTextures() {
   const textures = useMemo<GarageTextures>(
     () => ({
       floor: createFloorTexture(),
+      surfaceGrain: createSurfaceGrain(),
       pegboard: createPegboardTexture(),
       cardboardFront: createCardboardFrontTexture(),
       newYorkPlate: createNewYorkPlateTexture(),

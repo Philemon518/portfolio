@@ -6,6 +6,7 @@ const requiredModels = [
   'public/models/generator.glb',
   'public/models/honda_cr-v.glb',
   'public/models/macbook_air_m4.glb',
+  ...['arc_reactor', 'coffee_machine', 'generator', 'honda_cr-v', 'macbook_air_m4'].map((name) => `public/models/optimized/${name}.glb`),
 ];
 
 const lfsPointerPrefix = 'version https://git-lfs.github.com/spec/v1';

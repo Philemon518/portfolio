@@ -1,32 +1,25 @@
+import { useEffect, useRef } from 'react'
 import { usePointerStore } from '../stores/pointerStore'
 import { useHandUiStore } from '../stores/handUiStore'
 
 export function VirtualCursor() {
-  const handMode = useHandUiStore((s) => s.handMode)
-  const { clientX, clientY, visible } = usePointerStore()
+  const handMode = useHandUiStore((state) => state.handMode)
+  const cursor = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const node = cursor.current
+    if (!node || !handMode) return
+    const paint = ({ clientX, clientY, visible }: ReturnType<typeof usePointerStore.getState>) => {
+      node.style.transform = `translate3d(${clientX - 9}px, ${clientY - 9}px, 0)`
+      node.style.visibility = visible ? 'visible' : 'hidden'
+      document.body.classList.toggle('hand-pointer-active', visible)
+    }
+    paint(usePointerStore.getState())
+    const unsubscribe = usePointerStore.subscribe(paint)
+    return () => {
+      unsubscribe()
+      document.body.classList.remove('hand-pointer-active')
+    }
+  }, [handMode])
 
-  if (!handMode || !visible) {
-    return null
-  }
-
-  return (
-    <div
-      aria-hidden
-      style={{
-        position: 'fixed',
-        left: clientX,
-        top: clientY,
-        width: 18,
-        height: 18,
-        marginLeft: -9,
-        marginTop: -9,
-        borderRadius: '50%',
-        border: '2px solid rgba(125,211,252,0.95)',
-        boxShadow: '0 0 18px rgba(56,189,248,0.45)',
-        pointerEvents: 'none',
-        zIndex: 9500,
-        mixBlendMode: 'normal',
-      }}
-    />
-  )
+  return handMode ? <div ref={cursor} aria-hidden="true" className="precise-hand-cursor" /> : null
 }

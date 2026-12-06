@@ -1,0 +1,32 @@
+{
+  "tool": "@gltf-transform/cli@4.2.1",
+  "textures": "lossless WebP when smaller; source textures otherwise",
+  "geometry": "Meshopt high",
+  "models": [
+    {
+      "file": "arc_reactor.glb",
+      "originalBytes": 1281636,
+      "optimizedBytes": 396984
+    },
+    {
+      "file": "coffee_machine.glb",
+      "originalBytes": 13778608,
+      "optimizedBytes": 6736448
+    },
+    {
+      "file": "generator.glb",
+      "originalBytes": 12963188,
+      "optimizedBytes": 9436920
+    },
+    {
+      "file": "honda_cr-v.glb",
+      "originalBytes": 109426052,
+      "optimizedBytes": 25250104
+    },
+    {
+      "file": "macbook_air_m4.glb",
+      "originalBytes": 12674688,
+      "optimizedBytes": 6571148
+    }
+  ]
+}

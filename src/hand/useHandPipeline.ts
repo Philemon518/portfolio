@@ -1,220 +1,208 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
-import {
-  HandLandmarker,
-  type HandLandmarkerResult,
-} from '@mediapipe/tasks-vision'
-import { createEma2d } from './smoothing'
-import { createGestureEngine, isPinchPose } from './gestures'
+import { createAdaptivePointer } from './smoothing'
+import { createGestureEngine } from './gestures'
 import { LM, type Landmark } from './landmarks'
 import { HAND_SCREEN_MAP_SPAN, landmarkTipToScreen } from './screenMapping'
-import { getHandModelWarmPromise, getVisionWasm, preloadHandLandmarkerAssets } from './preloadHandLandmarker'
-import { useHandUiStore } from '../stores/handUiStore'
 import { usePointerStore } from '../stores/pointerStore'
+import { acquireHandResources } from './acquireHandResources'
+import { createHandTracker } from './tracker'
 
 export type HandHudPayload = {
   landmarks: Landmark[] | undefined
   videoWidth: number
   videoHeight: number
+  cameraHz: number
+  trackingHz: number
 }
 
 type HandCallbacks = {
   onHud?: (p: HandHudPayload) => void
   onSyntheticEvent?: (type: 'move' | 'primary', x: number, y: number) => void
-  /** Fist gesture: e.g. clear detail / go back in the host app (default no-op). */
   onFistBack?: () => void
+  onLost?: () => void
+  onError?: (error: unknown) => void
 }
 
-/** Middle-finger MCP (knuckle at palm) — stable for pointing; index can move during pinch. */
-function landmarkAnchorToClient(lm: Landmark, mirror: boolean): { x: number; y: number } {
-  const w = window.innerWidth || 1
-  const h = window.innerHeight || 1
-  const nx = mirror ? 1 - lm.x : lm.x
-  const ny = lm.y
-  return landmarkTipToScreen(nx, ny, w, h, HAND_SCREEN_MAP_SPAN)
-}
-
-async function createLandmarker(): Promise<HandLandmarker> {
-  preloadHandLandmarkerAssets()
-  const wasm = await Promise.all([getVisionWasm(), getHandModelWarmPromise()]).then(([resolvedWasm]) => resolvedWasm)
-  const MODEL_URL =
-    'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
-  const tryCreate = (delegate: 'GPU' | 'CPU') =>
-    HandLandmarker.createFromOptions(wasm, {
-      baseOptions: { modelAssetPath: MODEL_URL, delegate },
-      numHands: 1,
-      runningMode: 'VIDEO',
-    })
-  try {
-    return await tryCreate('GPU')
-  } catch {
-    return await tryCreate('CPU')
-  }
-}
-
-export function useHandPipeline(
-  videoRef: RefObject<HTMLVideoElement | null>,
-  callbacks: HandCallbacks,
-) {
-  const landmarkerRef = useRef<HandLandmarker | null>(null)
-  const rafRef = useRef<number>(0)
-  const emaRef = useRef(createEma2d(0.22))
-  const gestureRef = useRef(createGestureEngine())
+export function useHandPipeline(videoRef: RefObject<HTMLVideoElement | null>, callbacks: HandCallbacks) {
+  const cleanup = useRef<(() => void) | null>(null)
   const cbRef = useRef(callbacks)
-  const lastResultRef = useRef<HandLandmarkerResult | null>(null)
-  /**
-   * Owns the current `getUserMedia` stream until fully released. On unmount, `videoRef.current`
-   * may already be null while tracks are still live — always stop via this ref first.
-   */
-  const activeMediaStreamRef = useRef<MediaStream | null>(null)
-
-  /** Incremented on every `stop()` so in-flight `start()` abandons stale `getUserMedia` results. */
-  const startEpochRef = useRef(0)
-
   cbRef.current = callbacks
 
   const stop = useCallback(() => {
-    startEpochRef.current += 1
-    if (rafRef.current) cancelAnimationFrame(rafRef.current)
-    rafRef.current = 0
-    landmarkerRef.current?.close()
-    landmarkerRef.current = null
-    const owned = activeMediaStreamRef.current
-    activeMediaStreamRef.current = null
-    if (owned) {
-      for (const t of owned.getTracks()) {
-        t.stop()
-      }
-    }
-    const v = videoRef.current
-    if (v) {
-      try {
-        v.pause()
-      } catch {
-        // ignore
-      }
-      const so = v.srcObject
-      if (so) {
-        for (const t of (so as MediaStream).getTracks()) {
-          t.stop()
-        }
-      }
-      v.srcObject = null
-      v.removeAttribute('src')
-      /* Fully reset the element so the browser drops the camera indicator. */
-      v.load()
-    }
-    emaRef.current.reset()
-    gestureRef.current.reset()
-    lastResultRef.current = null
-  }, [videoRef])
+    cleanup.current?.()
+    cleanup.current = null
+  }, [])
 
   const start = useCallback(async () => {
-    const videoEl = videoRef.current
-    if (!videoEl) return
+    const video = videoRef.current
+    if (!video) return
     stop()
-    const epochAfterStop = startEpochRef.current
+    const controller = new AbortController()
+    const { signal } = controller
+    const pointer = createAdaptivePointer()
+    const gestures = createGestureEngine()
+    let stream: MediaStream | undefined
+    let tracker: Awaited<ReturnType<typeof createHandTracker>> | undefined
+    let renderId = 0
+    let captureId = 0
+    const hasFrameCallback = typeof video.requestVideoFrameCallback === 'function'
+    cleanup.current = () => {
+      controller.abort()
+      cancelAnimationFrame(renderId)
+      if (hasFrameCallback) video.cancelVideoFrameCallback(captureId)
+      else cancelAnimationFrame(captureId)
+      tracker?.close()
+      stream?.getTracks().forEach((track) => track.stop())
+      video.pause()
+      video.srcObject = null
+      usePointerStore.getState().setVisible(false)
+      cbRef.current.onLost?.()
+    }
 
-    preloadHandLandmarkerAssets()
-
-    let stream: MediaStream
-    let landmarker: HandLandmarker
     try {
-      ;[stream, landmarker] = await Promise.all([
-        navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access is unavailable')
+      const resources = await acquireHandResources({
+        getStream: () => navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60, max: 120 } },
           audio: false,
         }),
-        createLandmarker(),
-      ])
-    } catch {
-      stop()
-      return
-    }
-
-    if (epochAfterStop !== startEpochRef.current) {
-      for (const t of stream.getTracks()) {
-        t.stop()
-      }
-      landmarker.close()
-      return
-    }
-    activeMediaStreamRef.current = stream
-    const elAfterAcquire = videoRef.current
-    if (!elAfterAcquire) {
-      for (const t of stream.getTracks()) {
-        t.stop()
-      }
-      landmarker.close()
-      activeMediaStreamRef.current = null
-      return
-    }
-    elAfterAcquire.srcObject = stream
-    try {
-      await elAfterAcquire.play()
-    } catch {
-      landmarker.close()
-      stop()
-      return
-    }
-    if (epochAfterStop !== startEpochRef.current || !videoRef.current) {
-      landmarker.close()
-      stop()
-      return
-    }
-    landmarkerRef.current = landmarker
-
-    const loop = () => {
-      const handMode = useHandUiStore.getState().handMode
-      const lmInstance = landmarkerRef.current
-      const vid = videoRef.current
-      if (!lmInstance || !vid || vid.readyState < 2) {
-        rafRef.current = requestAnimationFrame(loop)
-        return
-      }
-
-      const now = performance.now()
-      const result = lmInstance.detectForVideo(vid, now)
-      lastResultRef.current = result
-
-      const lm = result.landmarks[0] as Landmark[] | undefined
-      cbRef.current.onHud?.({
-        landmarks: lm,
-        videoWidth: vid.videoWidth,
-        videoHeight: vid.videoHeight,
+        createTracker: () => createHandTracker(signal),
+        isCurrent: () => !signal.aborted,
+        onStream: (owned) => { stream = owned },
       })
+      if (!resources || signal.aborted) return
+      tracker = resources.tracker
+      video.srcObject = resources.stream
+      await video.play()
+      if (signal.aborted) return
+    } catch (error) {
+      if (signal.aborted) return
+      stop()
+      throw error
+    }
 
-      if (handMode && lm) {
-        const pinching = isPinchPose(lm)
-        if (!pinching) {
-          const anchor = lm[LM.MIDDLE_MCP]
-          const { x: rx, y: ry } = landmarkAnchorToClient(anchor, true)
-          const { x, y } = emaRef.current.push(rx, ry)
-          usePointerStore.getState().setFromClient(x, y, 'hand')
-          cbRef.current.onSyntheticEvent?.('move', x, y)
-        }
+    const cameraHz = stream?.getVideoTracks()[0]?.getSettings().frameRate ?? 0
+    let lastCameraTime = -1
+    let lastSeen = -Infinity
+    let tracking = false
+    let frozen = false
+    let busy = false
+    let replacedTracker = false
+    let trackingHz = 0
+    let samples = 0
+    let metricStart = performance.now()
 
-        const g = gestureRef.current.tick(lm, now)
-        if (g.scrollDy !== 0) {
-          const root = document.querySelector('[data-scroll-root]') as HTMLElement | null
-          if (root) root.scrollTop += g.scrollDy
-        }
-        if (g.primaryClick) {
-          const { clientX, clientY } = usePointerStore.getState()
-          cbRef.current.onSyntheticEvent?.('primary', clientX, clientY)
-        }
-        if (g.fistBack) {
-          cbRef.current.onFistBack?.()
+    const loseHand = () => {
+      if (!tracking) return
+      tracking = frozen = false
+      pointer.reset()
+      gestures.reset()
+      usePointerStore.getState().setVisible(false)
+      cbRef.current.onLost?.()
+      cbRef.current.onHud?.({ landmarks: undefined, videoWidth: video.videoWidth, videoHeight: video.videoHeight, cameraHz, trackingHz })
+    }
+
+    const render = (now: number) => {
+      if (signal.aborted) return
+      if (now - lastSeen > 140) loseHand()
+      if (tracking && !frozen) {
+        const point = pointer.render(now)
+        if (point) {
+          const store = usePointerStore.getState()
+          if (!store.visible || Math.hypot(point.x - store.clientX, point.y - store.clientY) >= 0.35) {
+            store.setFromClient(point.x, point.y, 'hand')
+            if (!store.visible) store.setVisible(true)
+            cbRef.current.onSyntheticEvent?.('move', point.x, point.y)
+          }
         }
       }
-
-      rafRef.current = requestAnimationFrame(loop)
+      renderId = requestAnimationFrame(render)
     }
-    rafRef.current = requestAnimationFrame(loop)
+
+    const processFrame = async (now: number) => {
+      if (!tracker) return
+      busy = true
+      try {
+        const result = await tracker.detect(video, now)
+        if (signal.aborted) return
+        const completed = performance.now()
+        samples++
+        if (completed - metricStart >= 1000) {
+          trackingHz = Math.round(samples * 1000 / (completed - metricStart))
+          metricStart = completed
+          samples = 0
+        }
+        const landmarks = result.landmarks[0]
+        cbRef.current.onHud?.({ landmarks, videoWidth: video.videoWidth, videoHeight: video.videoHeight, cameraHz, trackingHz })
+        if (completed - now > 140) {
+          loseHand()
+          return
+        }
+        if (!landmarks) {
+          return
+        }
+        lastSeen = completed
+        tracking = true
+        const gesture = gestures.tick(landmarks, now)
+        frozen = gesture.freeze
+        if (!frozen) {
+          const anchor = landmarks[LM.MIDDLE_MCP]
+          pointer.sample(landmarkTipToScreen(1 - anchor.x, anchor.y, window.innerWidth, window.innerHeight, HAND_SCREEN_MAP_SPAN), now)
+        }
+        const { clientX, clientY, visible } = usePointerStore.getState()
+        if (visible && gesture.primaryClick) cbRef.current.onSyntheticEvent?.('primary', clientX, clientY)
+        if (gesture.fistBack) cbRef.current.onFistBack?.()
+        if (visible && gesture.scrollDy) {
+          const target = document.elementFromPoint(clientX, clientY)
+          const root = target?.closest<HTMLElement>('.project-explorer__main, [data-scroll-root]') ??
+            document.querySelector<HTMLElement>('[data-scroll-root]')
+          if (root) root.scrollTop += gesture.scrollDy
+        }
+      } catch (error) {
+        if (signal.aborted) return
+        loseHand()
+        let failure = error
+        if (!replacedTracker) {
+          replacedTracker = true
+          tracker.close()
+          tracker = undefined
+          try {
+            const fallback = await createHandTracker(signal, false)
+            if (signal.aborted) fallback.close()
+            else tracker = fallback
+            return
+          } catch (fallbackError) {
+            failure = fallbackError
+          }
+        }
+        if (!signal.aborted) {
+          stop()
+          cbRef.current.onError?.(failure)
+        }
+      } finally {
+        busy = false
+      }
+    }
+
+    const capture = (now: number, cameraTime: number) => {
+      if (signal.aborted) return
+      scheduleCapture()
+      if (video.readyState < 2 || cameraTime === lastCameraTime) return
+      lastCameraTime = cameraTime
+      if (!busy) void processFrame(now)
+    }
+
+    const scheduleCapture = () => {
+      captureId = hasFrameCallback
+        ? video.requestVideoFrameCallback((now, frame) => capture(now, frame.mediaTime))
+        : requestAnimationFrame((now) => capture(now, video.currentTime))
+    }
+
+    usePointerStore.getState().setVisible(false)
+    renderId = requestAnimationFrame(render)
+    scheduleCapture()
   }, [stop, videoRef])
 
-  useEffect(() => {
-    return () => stop()
-  }, [stop])
-
-  return { start, stop, getLastResult: () => lastResultRef.current }
+  useEffect(() => stop, [stop])
+  return { start, stop }
 }

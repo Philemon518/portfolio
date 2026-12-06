@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadYoutubeIframeApi } from '../lib/loadYoutubeIframeApi';
+import { useDialogFocus } from '../lib/useDialogFocus';
 import {
   DEMO_VIDEO_ID,
   EXAMPLE_YOUTUBE_URL,
@@ -15,6 +16,7 @@ import {
 
 type Props = {
   onClose: () => void;
+  embedded?: boolean;
 };
 
 type DemoSession = {
@@ -26,7 +28,7 @@ type DemoSession = {
 type PipelinePhase = 'retrieving' | 'transcript';
 
 function scrollBodyToBottom(el: HTMLDivElement | null) {
-  if (!el) {
+  if (!el || el.closest('.project-demo--embedded')) {
     return;
   }
   requestAnimationFrame(() => {
@@ -38,7 +40,8 @@ function scrollBodyToBottom(el: HTMLDivElement | null) {
  * Portfolio Roya Link demo: translate flow, transcript preview, then YouTube (muted) + continuous
  * translated WAV. Pause schedule from rl24 only freezes the YouTube player, not the HTML audio track.
  */
-export function RoyaLinkDemoApp({ onClose }: Props) {
+export function RoyaLinkDemoApp({ onClose, embedded = false }: Props) {
+  const dialogRef = useDialogFocus(!embedded);
   const [urlInput, setUrlInput] = useState('');
   const [targetLang, setTargetLang] = useState<DemoTargetLang>('zh');
   const [session, setSession] = useState<DemoSession | null>(null);
@@ -377,7 +380,7 @@ export function RoyaLinkDemoApp({ onClose }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) {
+      if (embedded || e.key !== 'Escape' || e.defaultPrevented) {
         return;
       }
       e.preventDefault();
@@ -390,7 +393,7 @@ export function RoyaLinkDemoApp({ onClose }: Props) {
       document.removeEventListener('keydown', onKey, { capture: true });
       window.removeEventListener('portfolio:laptop-demo-back', onDemoBack);
     };
-  }, [onClose]);
+  }, [embedded, onClose]);
 
   const busyPipeline = pipeline !== null;
   const busy = busyPipeline || booting;
@@ -412,10 +415,12 @@ export function RoyaLinkDemoApp({ onClose }: Props) {
 
   return (
     <div
-      className="roya-demo-overlay"
-      data-laptop-demo-overlay="true"
-      role="dialog"
-      aria-modal="true"
+      className={`roya-demo-overlay ${embedded ? 'project-demo--embedded' : ''}`}
+      ref={dialogRef}
+      tabIndex={-1}
+      data-laptop-demo-overlay={embedded ? undefined : 'true'}
+      role={embedded ? 'region' : 'dialog'}
+      aria-modal={embedded ? undefined : true}
       aria-label="RoyaLink_demo.exe portfolio demo"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
@@ -440,9 +445,8 @@ export function RoyaLinkDemoApp({ onClose }: Props) {
         <div className="roya-demo-body" ref={bodyScrollRef}>
           <h2 className="roya-demo-h2">Roya Link</h2>
           <p className="roya-demo-subtitle">
-            Welcome to the Roya Link Demo! Here is a simulation of what the Google extension does. Disclaimer: Due to
-            the creator being a broke college student, no AI backend servers were available so only the premade video is
-            functional.
+            Try the translation workflow from my browser extension. This portfolio demo uses the example video
+            below, with prepared translations in Chinese, German, and French.
           </p>
 
           <section className="roya-demo-section roya-demo-section--interactive" aria-label="YouTube URL and translate">

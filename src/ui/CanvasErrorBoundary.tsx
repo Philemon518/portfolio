@@ -31,7 +31,7 @@ export class CanvasErrorBoundary extends Component<{ children: ReactNode }, { er
           <div style={{ maxWidth: 520 }}>
             <h2 style={{ margin: '0 0 12px' }}>The 3D scene could not load.</h2>
             <p style={{ margin: 0, color: '#94a3b8', lineHeight: 1.5 }}>
-              The welcome UI is still available. Check the browser console for the scene error.
+              You can return to the portfolio to explore the project folders and photos.
             </p>
           </div>
         </div>

@@ -1,18 +1,16 @@
 import { ItemId, portfolioItems } from '../data/portfolioItems';
 import { ArcReactorDetailPanel } from './ArcReactorDetailPanel';
 import { CoffeeHlDetailPanel } from './CoffeeHlDetailPanel';
-import { FusionLampDetailPanel } from './FusionLampDetailPanel';
 import { JuggernogDetailPanel } from './JuggernogDetailPanel';
 import { PlateHkDetailPanel } from './PlateHkDetailPanel';
 import { PlateNoDetailPanel } from './PlateNoDetailPanel';
 import { PlateNyDetailPanel } from './PlateNyDetailPanel';
 import { StLawrenceDetailPanel } from './StLawrenceDetailPanel';
 
-export type ProjectsModelFocus = 'arc' | 'fusion' | null;
+export type ProjectsModelFocus = 'arc' | null;
 
 export function DetailHud({
   activeId,
-  projectsModelFocus,
   onBack,
 }: {
   activeId: ItemId | null;
@@ -43,10 +41,8 @@ export function DetailHud({
         <PlateNyDetailPanel />
       ) : activeId === 'plate-no' ? (
         <PlateNoDetailPanel />
-      ) : activeId === 'projects' && projectsModelFocus === 'arc' ? (
+      ) : activeId === 'projects' ? (
         <ArcReactorDetailPanel />
-      ) : activeId === 'projects' && projectsModelFocus === 'fusion' ? (
-        <FusionLampDetailPanel />
       ) : (
         <aside className="detail-card" data-scroll-root>
           {activeItem.eyebrow.trim() || activeItem.location.trim() ? (

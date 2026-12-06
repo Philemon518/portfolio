@@ -43,8 +43,8 @@ button {
 }
 
 /* Fun Way: only the on-screen hand cursor is visible, not the OS pointer. */
-body.hand-mode,
-body.hand-mode * {
+body.hand-mode.hand-pointer-active,
+body.hand-mode.hand-pointer-active * {
   cursor: none !important;
 }
 
@@ -1096,11 +1096,6 @@ canvas {
   overflow-x: visible;
 }
 
-.arc-reactor-side-panel--fusion {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
 .arc-side-panel-title {
   margin: 0 0 0.75rem;
   font-family: var(--font-heading);
@@ -1845,217 +1840,7 @@ body.hand-mode .hud-funway-btn.hand-pointer-hover {
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.4);
 }
 
-.hand-mode-dock--above-instructions-dim {
-  z-index: 9240;
-}
 
-/* Dim layer only — camera dock stacks above this so the preview stays sharp. */
-.hand-instructions-backdrop-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 9180;
-  background: rgba(8, 10, 16, 0.48);
-  pointer-events: auto;
-}
-
-/* Fun Way — hand / camera instructions before Begin! */
-.hand-instructions-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 9300;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: clamp(12px, 3vmin, 28px);
-  box-sizing: border-box;
-  pointer-events: none;
-}
-
-.hand-instructions-modal__card {
-  position: relative;
-  z-index: 1;
-  width: min(44rem, 100%);
-  max-height: min(92vh, 40rem);
-  overflow: auto;
-  padding: clamp(1.25rem, 3vw, 1.75rem) clamp(1.1rem, 2.8vw, 1.6rem);
-  background: linear-gradient(165deg, #1a1f28 0%, #10141c 100%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
-  box-shadow: 0 20px 72px rgba(0, 0, 0, 0.55);
-  pointer-events: auto;
-}
-
-.hand-instructions-modal__title {
-  margin: 0 0 1rem;
-  text-align: center;
-  font-family: var(--font-heading);
-  font-size: clamp(1.35rem, 2.4vw, 1.65rem);
-  font-weight: 600;
-  color: #f0f3f8;
-  letter-spacing: 0.02em;
-}
-
-.hand-instructions-modal__sub-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(0.75rem, 2vw, 1.25rem);
-  margin-bottom: 0.75rem;
-}
-
-@media (max-width: 520px) {
-  .hand-instructions-modal__sub-row {
-    grid-template-columns: 1fr;
-    text-align: center;
-  }
-}
-
-.hand-instructions-modal__sub-row .hand-instructions-modal__sub {
-  margin: 0;
-  text-align: center;
-}
-
-.hand-instructions-modal__columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(0.75rem, 2vw, 1.25rem);
-  align-items: start;
-  margin-bottom: 1rem;
-}
-
-.hand-instructions-modal__gesture-well {
-  display: inline-block;
-  margin: 0 auto;
-  padding: 0.65rem 0.75rem;
-  background: #f8fafc;
-  border-radius: 14px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 4px 14px rgba(0, 0, 0, 0.18);
-}
-
-.hand-instructions-modal__gesture-well .hand-instructions-modal__gesture {
-  margin: 0 auto;
-}
-
-@media (max-width: 520px) {
-  .hand-instructions-modal__columns {
-    grid-template-columns: 1fr;
-  }
-}
-
-.hand-instructions-modal__col {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-
-.hand-instructions-modal__gesture-sub {
-  margin: 0.65rem 0 0;
-  max-width: 20rem;
-  font-family: var(--font-body);
-  font-size: clamp(0.78rem, 1.35vw, 0.88rem);
-  font-weight: 500;
-  line-height: 1.45;
-  color: #8b95a8;
-  text-align: center;
-}
-
-.hand-instructions-modal__sub {
-  margin: 0 0 0.65rem;
-  font-family: var(--font-body);
-  font-size: clamp(0.95rem, 1.8vw, 1.05rem);
-  font-weight: 600;
-  color: #93c5fd;
-  letter-spacing: 0.03em;
-}
-
-.hand-instructions-modal__gesture {
-  position: relative;
-  width: min(9.5rem, 42vw);
-  height: min(11rem, 48vw);
-}
-
-.hand-instructions-modal__img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  pointer-events: none;
-}
-
-.hand-instructions-modal__img--fist-mirror {
-  transform: scaleX(-1);
-}
-
-/* Cycle: 1s open + 0.2s fade + 0.5s gesture + 0.2s fade = 1.9s, linear crossfades (≤0.2s). */
-@keyframes hand-instr-open-a {
-  0%,
-  52.632% {
-    opacity: 1;
-  }
-  63.158%,
-  89.474% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-
-@keyframes hand-instr-open-b {
-  0%,
-  52.632% {
-    opacity: 0;
-  }
-  63.158%,
-  89.474% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-.hand-instructions-modal__img--click-a,
-.hand-instructions-modal__img--back-a {
-  animation: hand-instr-open-a 1.9s linear infinite;
-}
-
-.hand-instructions-modal__img--click-b,
-.hand-instructions-modal__img--back-b {
-  animation: hand-instr-open-b 1.9s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hand-instructions-modal__img--click-a,
-  .hand-instructions-modal__img--back-a,
-  .hand-instructions-modal__img--click-b,
-  .hand-instructions-modal__img--back-b {
-    animation: none;
-  }
-
-  .hand-instructions-modal__img--click-b,
-  .hand-instructions-modal__img--back-b {
-    opacity: 0;
-  }
-}
-
-.hand-instructions-modal__body {
-  margin: 0 0 1.25rem;
-  font-family: var(--font-body);
-  font-size: clamp(0.95rem, 1.6vw, 1.05rem);
-  line-height: 1.55;
-  color: #b8c0ce;
-  text-align: center;
-}
-
-.hand-instructions-modal__footer {
-  display: flex;
-  justify-content: center;
-}
 
 .mobile-home {
   height: 100svh;
@@ -2081,12 +1866,21 @@ body.hand-mode .hud-funway-btn.hand-pointer-hover {
 }
 
 .mobile-home__name {
-  margin: 0 0 0.35rem;
+  margin: 0;
   font-family: var(--font-heading);
   font-size: clamp(1.15rem, 5.4vw, 1.4rem);
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.15;
+}
+
+.mobile-home__tagline {
+  margin: 0.2rem 0 0.35rem;
+  font-size: 0.86rem;
+  font-weight: 500;
+  font-style: italic;
+  color: var(--muted);
+  line-height: 1.25;
 }
 
 .mobile-home__contact {
@@ -2170,19 +1964,457 @@ body.hand-mode .hud-funway-btn.hand-pointer-hover {
   flex-shrink: 0;
 }
 
+.app-shell--mobile {
+  --hud-bottom-gap: max(2.85rem, calc(env(safe-area-inset-bottom, 0px) + 2.4rem));
+  height: var(--mobile-vh, 100dvh);
+  min-height: var(--mobile-vh, 100dvh);
+  max-height: var(--mobile-vh, 100dvh);
+}
+
 .app-shell--mobile .hud {
-  inset: 0 auto auto 0;
-  width: 200%;
-  height: 200%;
-  transform: scale(0.5);
-  transform-origin: 0 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  transform: none;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.app-shell--mobile .back-button {
+  position: absolute;
+  top: max(0.45rem, env(safe-area-inset-top));
+  left: 0.5rem;
+  z-index: 8;
+  padding: 0.4rem 0.75rem;
+  min-width: 0;
+  font-size: 0.78rem;
+  border-radius: 0.5rem;
+  pointer-events: auto;
+}
+
+.app-shell--mobile .detail-card {
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  top: calc(max(0.45rem, env(safe-area-inset-top)) + 2.55rem);
+  bottom: auto;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  overflow: hidden;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.75rem;
+  pointer-events: auto;
+  z-index: 7;
+}
+
+.app-shell--mobile .detail-card h2 {
+  font-size: 0.98rem;
+}
+
+.app-shell--mobile .detail-description {
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.app-shell--mobile .slu-hud-anchors,
+.app-shell--mobile .coffee-hud-anchors,
+.app-shell--mobile .arc-hud-anchors,
+.app-shell--mobile .hk-plate-hud-anchors,
+.app-shell--mobile .no-plate-hud-anchors,
+.app-shell--mobile .jug-hud-anchors {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.app-shell--mobile .slu-panel,
+.app-shell--mobile .coffee-panel,
+.app-shell--mobile .arc-glass-panel,
+.app-shell--mobile .hk-plate-panel,
+.app-shell--mobile .no-plate-panel,
+.app-shell--mobile .jug-poster-panel,
+.app-shell--mobile .jug-whoami-panel {
+  position: absolute;
+  pointer-events: auto;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.7rem;
+  font-size: 0.7rem;
+  overflow: hidden;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  transform: none;
+}
+
+.app-shell--mobile .slu-brand-title,
+.app-shell--mobile .coffee-brand-title,
+.app-shell--mobile .arc-main-title,
+.app-shell--mobile .arc-side-panel-title,
+.app-shell--mobile .hk-plate-title,
+.app-shell--mobile .no-plate-title,
+.app-shell--mobile .jug-poster-title,
+.app-shell--mobile .jug-whoami-title {
+  font-size: 0.88rem;
+  margin-bottom: 0.25rem;
+}
+
+.app-shell--mobile .slu-intro-body,
+.app-shell--mobile .coffee-intro-body,
+.app-shell--mobile .arc-main-body,
+.app-shell--mobile .arc-side-para,
+.app-shell--mobile .hk-plate-body,
+.app-shell--mobile .no-plate-body,
+.app-shell--mobile .jug-poster-body,
+.app-shell--mobile .jug-whoami-body,
+.app-shell--mobile .slu-resume-list,
+.app-shell--mobile .coffee-stats-list,
+.app-shell--mobile .hk-plate-meta,
+.app-shell--mobile .no-plate-what-list {
+  font-size: 0.7rem;
+  line-height: 1.35;
+}
+
+.app-shell--mobile .slu-top-row {
+  display: contents;
+  position: static;
+  padding: 0;
+  width: auto;
+  margin: 0;
+}
+
+.app-shell--mobile .slu-polaroid-wrap {
+  position: absolute;
+  top: max(0.45rem, env(safe-area-inset-top));
+  right: 0.5rem;
+  left: auto;
+  bottom: auto;
+  width: 42vw;
+  max-width: 10.5rem;
+  pointer-events: auto;
+  z-index: 7;
+}
+
+.app-shell--mobile .slu-polaroid img,
+.app-shell--mobile .coffee-polaroid img {
+  max-height: 22vh;
+  width: 100%;
+  object-fit: cover;
+}
+
+.app-shell--mobile .slu-polaroid-caption {
+  margin-top: 0.35rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+}
+
+.app-shell--mobile .slu-panel--resume {
+  position: absolute;
+  top: calc(max(0.45rem, env(safe-area-inset-top)) + 2.55rem);
+  left: 0.5rem;
+  right: calc(min(42vw, 10.5rem) + 0.85rem);
+  bottom: auto;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  padding: 0.35rem 0.45rem;
+  z-index: 7;
+}
+
+.app-shell--mobile .slu-resume-heading {
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+  padding-bottom: 0.3rem;
+}
+
+.app-shell--mobile .slu-resume-degree {
+  font-size: 0.58rem;
+  line-height: 1.2;
+}
+
+.app-shell--mobile .slu-resume-list {
+  font-size: 0.52rem;
+  line-height: 1.25;
+}
+
+.app-shell--mobile .slu-resume-list li {
+  margin-bottom: 0.18rem;
+}
+
+.app-shell--mobile .slu-resume-logo {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.app-shell--mobile .slu-panel--intro {
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: var(--hud-bottom-gap);
+  top: auto;
+  width: auto;
+  max-height: none;
+  overflow: hidden;
+  z-index: 7;
+}
+
+.app-shell--mobile .hk-plate-panel--lpc {
+  position: absolute;
+  top: calc(max(0.45rem, env(safe-area-inset-top)) + 2.55rem);
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: auto;
+  max-height: none;
+  overflow: hidden;
+  padding: 0.4rem 0.5rem;
+  z-index: 7;
+}
+
+.app-shell--mobile .hk-plate-panel--lpc .hk-plate-title {
+  font-size: 0.78rem;
+  margin-bottom: 0.15rem;
+}
+
+.app-shell--mobile .hk-plate-panel--lpc .hk-plate-body {
+  font-size: 0.58rem;
+  line-height: 1.22;
+  margin-bottom: 0.28rem;
+}
+
+.app-shell--mobile .hk-plate-panel--lpc .hk-plate-meta {
+  font-size: 0.55rem;
+  line-height: 1.22;
+}
+
+.app-shell--mobile .hk-plate-panel--lpc .hk-plate-meta li {
+  margin-bottom: 0.12rem;
+}
+
+.app-shell--mobile .hk-plate-panel--hkust {
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: var(--hud-bottom-gap);
+  top: auto;
+  max-height: none;
+  overflow: hidden;
+  padding: 0.4rem 0.5rem;
+  z-index: 7;
+}
+
+.app-shell--mobile .hk-plate-panel--hkust .hk-plate-title {
+  font-size: 0.78rem;
+  margin-bottom: 0.15rem;
+}
+
+.app-shell--mobile .hk-plate-panel--hkust .hk-plate-body,
+.app-shell--mobile .hk-plate-panel--hkust .hk-plate-meta {
+  font-size: 0.58rem;
+  line-height: 1.22;
+}
+
+.app-shell--mobile .no-plate-panel--main {
+  position: absolute;
+  top: calc(max(0.45rem, env(safe-area-inset-top)) + 2.55rem);
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: auto;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  z-index: 7;
+}
+
+.app-shell--mobile .no-plate-panel--attrs {
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: var(--hud-bottom-gap);
+  top: auto;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  padding: 0.4rem 0.5rem;
+  z-index: 7;
+}
+
+.app-shell--mobile .no-plate-attrs-heading {
+  font-size: 0.78rem;
+  margin-bottom: 0.2rem;
+}
+
+.app-shell--mobile .no-plate-body--attrs-intro {
+  margin-bottom: 0.3rem;
+}
+
+.app-shell--mobile .no-plate-what-label {
+  font-size: 0.68rem;
+  margin-bottom: 0.15rem;
+}
+
+.app-shell--mobile .coffee-polaroid-block {
+  position: absolute;
+  top: calc(max(0.45rem, env(safe-area-inset-top)) + 2.55rem);
+  left: 0.5rem;
+  width: 26vw;
+  max-width: 6.5rem;
+  pointer-events: auto;
+}
+
+.app-shell--mobile .coffee-icrc-block {
+  position: absolute;
+  top: calc(max(0.45rem, env(safe-area-inset-top)) + 2.55rem);
+  right: 0.5rem;
+  width: 22vw;
+  max-width: 5.25rem;
+  pointer-events: auto;
+}
+
+.app-shell--mobile .coffee-right-col {
+  position: absolute;
+  top: calc(max(0.45rem, env(safe-area-inset-top)) + 2.55rem);
+  right: 0.5rem;
+  width: min(42vw, 10.5rem);
+  max-height: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  pointer-events: auto;
+}
+
+.app-shell--mobile .coffee-panel--intro {
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: var(--hud-bottom-gap);
+  top: auto;
+  max-height: none;
+}
+
+.app-shell--mobile .coffee-icrc-frame img,
+.app-shell--mobile .coffee-menu-frame img {
+  max-height: 10vh;
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+  display: block;
+}
+
+.app-shell--mobile .arc-reactor-media-col {
+  position: absolute;
+  top: calc(max(0.45rem, env(safe-area-inset-top)) + 2.55rem);
+  left: 0.5rem;
+  right: 0.5rem;
+  width: auto;
+  max-width: none;
+  pointer-events: auto;
+}
+
+.app-shell--mobile .arc-youtube-shell {
+  max-height: 16vh;
+  width: 100%;
+}
+
+.app-shell--mobile .arc-polaroid-row {
+  position: absolute;
+  top: calc(max(0.45rem, env(safe-area-inset-top)) + 2.55rem);
+  right: 0.5rem;
+  left: auto;
+  width: 28vw;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  pointer-events: auto;
+}
+
+.app-shell--mobile .arc-reactor-main-panel {
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: var(--hud-bottom-gap);
+  top: auto;
+  max-height: none;
+}
+
+.app-shell--mobile .arc-reactor-side-panel {
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: calc(var(--hud-bottom-gap) + 5.75rem);
+  top: auto;
+  max-height: none;
+}
+
+.app-shell--mobile .jug-whoami-panel {
+  top: calc(max(0.45rem, env(safe-area-inset-top)) + 2.55rem);
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: auto;
+  max-height: none;
+}
+
+.app-shell--mobile .jug-poster-panel {
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: var(--hud-bottom-gap);
+  top: auto;
+  max-height: none;
+}
+
+body.mobile-garage,
+body.mobile-garage #root {
+  height: var(--mobile-vh, 100dvh);
+  max-height: var(--mobile-vh, 100dvh);
+  overflow: hidden;
 }
 
 body.mobile-garage .laptop-text-page-overlay {
-  transform: scale(0.5);
-  transform-origin: 0 0;
-  width: 200%;
-  height: 200%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: 100vw;
+  max-height: 100svh;
+  transform: none;
+  padding:
+    calc(max(0.4rem, env(safe-area-inset-top)) + 2.6rem)
+    0.5rem
+    max(0.4rem, env(safe-area-inset-bottom));
+  overflow: hidden;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+body.mobile-garage .laptop-text-page-chrome {
+  width: 100%;
+  max-width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  height: auto;
+  max-height: 100%;
+}
+
+body.mobile-garage .laptop-text-page-overlay .back-button {
+  position: absolute;
+  top: max(0.4rem, env(safe-area-inset-top));
+  left: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  min-width: 0;
+  font-size: 0.75rem;
+}
+
+body.mobile-garage .laptop-text-page-body {
+  overflow-y: auto;
+  min-height: 0;
 }
 
 .mobile-stage-fallback {

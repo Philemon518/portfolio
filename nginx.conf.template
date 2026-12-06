@@ -14,6 +14,10 @@ server {
         try_files $uri =404;
     }
 
+    location = /phil-resume.pdf {
+        return 301 /Philemon_Mulunda_Resume.pdf;
+    }
+
     location /models/ {
         types {
             model/gltf-binary glb;

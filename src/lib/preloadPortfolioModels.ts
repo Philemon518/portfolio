@@ -1,17 +1,15 @@
 /** Shared GLB URLs — keep cache-bust in sync with GarageScene useGLTF paths. */
 export const PORTFOLIO_MODEL_URLS = {
-  arcReactor: '/models/arc_reactor.glb?v=real-20260501',
-  coffee: '/models/coffee_machine.glb?v=real-20260501',
-  macbook: '/models/macbook_air_m4.glb?v=real-20260501',
-  generator: '/models/generator.glb?v=real-20260501',
-  crv: '/models/honda_cr-v.glb?v=real-20260501',
+  arcReactor: '/models/optimized/arc_reactor.glb?v=tour-20261117',
+  coffee: '/models/optimized/coffee_machine.glb?v=tour-20261117',
+  macbook: '/models/optimized/macbook_air_m4.glb?v=tour-20261117',
+  crv: '/models/optimized/honda_cr-v.glb?v=tour-20261117',
 } as const;
 
 const PRIORITY_MODELS = [
   PORTFOLIO_MODEL_URLS.arcReactor,
   PORTFOLIO_MODEL_URLS.coffee,
   PORTFOLIO_MODEL_URLS.macbook,
-  PORTFOLIO_MODEL_URLS.generator,
 ] as const;
 
 let crvPreloadScheduled = false;
@@ -26,7 +24,7 @@ function warmModelUrl(url: string) {
   });
 }
 
-/** Start fetching visible garage models immediately; defer the 104 MB CR-V. */
+/** Warm the smaller Hand Control models first; defer the 25 MB CR-V. */
 export function preloadPortfolioModels() {
   for (const url of PRIORITY_MODELS) {
     warmModelUrl(url);

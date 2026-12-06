@@ -1,6 +1,6 @@
 # Garage Portfolio (hand UI)
 
-A React + Three.js portfolio concept built as a stylized 3D garage, with optional MediaPipe hand control from the HUD (top right). Intended for **desktop** browsers.
+On desktop, the site opens on Philemon Weiming Mulunda’s scrolling portfolio. Get in touch also opens the 3D garage with hand or cursor controls. Phones and tablets open the existing mobile portfolio.
 
 **Git LFS:** `public/models/*.glb` are tracked with [Git LFS](https://git-lfs.com/) (GitHub’s 100 MB blob limit). Install Git LFS (`brew install git-lfs` / package manager, then `git lfs install`) before cloning so models are real files, not pointer stubs. Railway and other hosts must enable LFS when cloning the repo.
 
@@ -11,7 +11,7 @@ A React + Three.js portfolio concept built as a stylized 3D garage, with optiona
 3. Railway auto-detects [`railway.toml`](railway.toml) and builds with the [`Dockerfile`](Dockerfile). During the build, if model files are LFS pointers, the Dockerfile clones the repo with that token and runs `git lfs pull` to hydrate `public/models/*.glb`.
 4. Deploy and confirm the build log shows `Verified GLB model assets are hydrated.`
 5. Smoke test on the `*.railway.app` URL:
-   - Welcome screen loads
+   - The scrolling title screen loads, and the garage opens from Get in touch
    - `/models/honda_cr-v.glb` returns a ~104 MB binary (not HTML)
    - All 5 GLB models appear in the 3D scene
 

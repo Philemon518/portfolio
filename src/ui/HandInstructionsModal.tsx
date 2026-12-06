@@ -1,96 +1,49 @@
 import { useEffect } from 'react';
+import { useDialogFocus } from '../lib/useDialogFocus';
+import { useReducedMotion } from '../lib/useReducedMotion';
 
-const OPEN = '/hand-instructions/open-hand.png';
-const OK = '/hand-instructions/ok-hand.png';
-const FIST = '/hand-instructions/fist-hand.png';
+const lessons = [
+  { id: 'aim', title: 'Aim', description: 'Move one open hand to steer the cursor. Keep the palm in view.' },
+  { id: 'click', title: 'Click', description: 'Touch thumb to index finger, then release immediately. One tap makes one click.' },
+  { id: 'back', title: 'Go back', description: 'Make a quick fist, then open your hand again.' },
+  { id: 'scroll', title: 'Scroll panels', description: 'Make a V with two fingers. Move your hand up or down.' },
+];
 
-type Props = {
-  onBegin: () => void;
-  /** Escape / backdrop: close instructions and turn off Fun Way / camera. */
-  onDismiss?: () => void;
-};
+type Props = { onBegin: () => void; onUseCursor: () => void; onDismiss: () => void };
 
-export function HandInstructionsModal({ onBegin, onDismiss }: Props) {
+export function HandInstructionsModal({ onBegin, onUseCursor, onDismiss }: Props) {
+  const guide = useDialogFocus();
+  const reduced = useReducedMotion();
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) {
-        return;
-      }
-      e.preventDefault();
-      onDismiss?.();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      onDismiss();
     };
-    window.addEventListener('keydown', onKey, { capture: true });
-    return () => window.removeEventListener('keydown', onKey, { capture: true });
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [onDismiss]);
 
-  return (
-    <div
-      className="hand-instructions-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="hand-instructions-title"
-    >
-      <div
-        className="hand-instructions-modal__card"
-        onMouseDown={(e) => {
-          e.stopPropagation();
-        }}
-      >
-        <h2 id="hand-instructions-title" className="hand-instructions-modal__title">
-          Instructions:
-        </h2>
-
-        <p className="hand-instructions-modal__body">
-          Keep hand open at all time when moving. Make sure your hand is in the view of the camera
-          and be careful of showing other hands. It may confuse the hand tracker.
-        </p>
-
-        <div className="hand-instructions-modal__sub-row">
-          <h3 className="hand-instructions-modal__sub">To Click:</h3>
-          <h3 className="hand-instructions-modal__sub">To go Back:</h3>
-        </div>
-
-        <div className="hand-instructions-modal__columns">
-          <div className="hand-instructions-modal__col">
-            <div className="hand-instructions-modal__gesture-well">
-              <div className="hand-instructions-modal__gesture" aria-hidden="true">
-                <img src={OPEN} alt="" className="hand-instructions-modal__img hand-instructions-modal__img--click-a" />
-                <img src={OK} alt="" className="hand-instructions-modal__img hand-instructions-modal__img--click-b" />
-              </div>
-            </div>
-            <p className="hand-instructions-modal__gesture-sub">
-              Keep all fingers up then tap and release index finger and thumb to click once.
-            </p>
-          </div>
-          <div className="hand-instructions-modal__col">
-            <div className="hand-instructions-modal__gesture-well">
-              <div className="hand-instructions-modal__gesture" aria-hidden="true">
-                <img src={OPEN} alt="" className="hand-instructions-modal__img hand-instructions-modal__img--back-a" />
-                <img
-                  src={FIST}
-                  alt=""
-                  className="hand-instructions-modal__img hand-instructions-modal__img--fist-mirror hand-instructions-modal__img--back-b"
-                />
-              </div>
-            </div>
-            <p className="hand-instructions-modal__gesture-sub">
-              Keep all fingers up then quickly clench all fingers down to a fist, then quickly
-              unclench fist to an open hand to click Back once.
-            </p>
-          </div>
-        </div>
-
-        <p className="hand-instructions-modal__body">
-          There are 9 clickable items in the garage. Each item shows a part of me, a part of my
-          resume, or an experience. Happy hunting!
-        </p>
-
-        <div className="hand-instructions-modal__footer">
-          <button type="button" className="welcome-gate__btn clickable-hover" onClick={onBegin}>
-            Begin!
-          </button>
-        </div>
+  return <div ref={guide} className="gesture-guide" role="dialog" aria-modal="true" aria-labelledby="gesture-title" tabIndex={-1}>
+    <div className="gesture-guide__inner">
+      <header>
+        <button className="gesture-guide__return" type="button" onClick={onDismiss}>← Portfolio</button>
+      </header>
+      <h2 id="gesture-title">Hand Control</h2>
+      <p>Explore the garage with one hand and your webcam.</p>
+      <div className="gesture-guide__rule"><b>Click, don’t hold.</b> Aim first. Tap your fingers together, then let go.</div>
+      <div className="gesture-guide__grid">
+        {lessons.map((lesson) => <article key={lesson.id}>
+          <img src={`/hand-instructions/gesture-${lesson.id}-v2.${reduced ? 'png' : 'gif'}?v=blue`} alt="" width={192} height={96} />
+          <div><h3>{lesson.title}</h3><p>{lesson.description}</p></div>
+        </article>)}
       </div>
+      <footer>
+        <button className="gesture-guide__start" type="button" onClick={onBegin}>Enable camera & enter <span aria-hidden="true">→</span></button>
+        <button className="gesture-guide__start gesture-guide__cursor" type="button" onClick={onUseCursor}>Use Cursor</button>
+        <p>Inspired by Jarvis from Iron Man.</p>
+      </footer>
     </div>
-  );
+  </div>;
 }

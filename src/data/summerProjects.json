@@ -1,0 +1,91 @@
+[
+  {
+    "url": "https://www.linkedin.com/posts/philemonmulunda_week-1-of-summer-projects-2026-this-summer-activity-7469750085963165696-tIEF",
+    "body": "Week 1 of Summer Projects 2026!\n\nThis summer, I wasn't able to secure an internship, so I decided to challenge myself by building one project every week related to physics, computer science, or engineering. The goal is to learn, create, and stay productive. I'll share each project on LinkedIn for accountability, reflection, and feedback.\n\nI'll be transparent about both successes and failures. AI is a major part of my workflow because I believe learning how to work with AI is becoming an essential engineering skill. Most projects will be MVPs or proof-of-concepts, and I'll only invest further if there is enough interest.\n\nProject Whiteboard Description:\n\nAs someone who enjoys solving problems on a whiteboard, I often run into the issue that I can’t review them after they’re erased. The only way to save is by taking photos, but they aren't searchable or easy to organize. To solve this, I built a website that uses a camera to capture whiteboard content and transcribe it into notes, so I can copy and paste or export as a PDF.\n\nOriginal architecture:\nFrontend → Camera → OpenCV → TrOCR + Pix2Text → AI Correction → Notes/PDF\n\nI chose FastAPI and Python for the backend because OpenCV, OCR, and AI tools are well-supported in Python, while the frontend was built with Next.js, React, and TypeScript for a website with visualisations.\n\nOne challenge was whiteboard detection. I initially wanted automatic detection using OpenCV, grey-scale, and added a padding around the whitespace of the whiteboard to isolate the whiteboard, but it kept detecting whitespace outside the whiteboard. After a few tweaks and trial and error, I switched to letting the user manually select the whiteboard region.\n\nThe bigger challenge was transcription accuracy. TrOCR and Pix2Text frequently disagreed on whether content was text or equations, and the results were often inaccurate, so I went back to the drawing board.\n\nAfter some research, I realized modern AI systems rely heavily on vision models rather than traditional OCR alone. I replaced the OCR pipeline with an AI vision model that directly interprets the board and generates structured notes, so the AI refinement step is removed, and I added an AI summary as an extra feature instead.\n\nFinal architecture:\nFrontend → Camera → OpenCV → Vision Model → Notes/PDF (+ Summary)\n\nThe UI is simple because this is an MVP, but it's a project I plan to use throughout the semester. One remaining limitation is whiteboard glare and light-colored markers, though the system performs much better on blackboards.\n\nThanks for reading, and stay tuned for Week 2!",
+    "week": 1,
+    "title": "Smart Whiteboard",
+    "repo": "https://github.com/Philemon518/week1WhiteboardReader",
+    "urn": "urn:li:ugcPost:7469556472406970368",
+    "tags": [
+      "Computer Vision",
+      "OpenCV",
+      "Note Taking"
+    ]
+  },
+  {
+    "url": "https://www.linkedin.com/posts/philemonmulunda_week-2-of-summer-projects-2026-welcome-activity-7472286875811000321-fYuP",
+    "body": "Week 2 of Summer Projects 2026!\n\nWelcome back for Week 2. For this week's project, I revisited an old project of mine and made it significantly better.\n\nLast summer, I asked Siri a question and got the classic response: \"This is what I found on the web.\" So I decided to build my own voice assistant that was actually useful. Another reason for its creation was Jarvis from Iron Man. \n\nI called it Sylvia.\n\nThis week, Apple's WWDC 2026 event announced major upgrades to Siri, including inter-app control, screen awareness, camera understanding, web search summarisation, and improved voice capabilities. Seeing these developments inspired me to revisit Sylvia and implement many of these features myself. Sylvia 2!\n\nThis project was pretty big and included many different features. MCP server with tools like email, web search, reminders, weather check, and more. A brand new memory system that mimics how humans create memory to solve the over-storage problem of AI. Custom tools like visualisation and Morning Reports. Sylvia is very capable, and I couldn't include everything from versions 1 and 2 of Sylvia in the post due to the word limit, so I wrote everything in the Google Doc link below. \n\nGoogle Doc Link: \nhttps://lnkd.in/eMcMjqNT\n\nThanks for reading! See you next week!",
+    "week": 2,
+    "title": "Sylvia 2",
+    "repo": "https://github.com/Philemon518/Sylvia2",
+    "urn": "urn:li:ugcPost:7471580828805009408",
+    "tags": [
+      "Voice Assistants",
+      "MCP",
+      "Memory Systems"
+    ]
+  },
+  {
+    "url": "https://www.linkedin.com/posts/philemonmulunda_week-3-of-summer-projects-2026-for-this-activity-7474823543881605122-D4j2",
+    "body": "Week 3 of Summer Projects 2026!\n\nFor this week’s project, I decided to step away from AI and create something that explores my other major more: Physics. Last semester, we learnt how quantum tunnelling works and how to calculate it. However, equations weren’t really good at creating realistic visions of the phenomenon. The best we could do was graphs, so I decided to create a website that would simulate quantum tunnelling without the hassle of recalculating for different conditions. \n\nProject Description:\n\nThe website would allow the user to select the type of particle being shot towards a finite barrier. The user could select the barrier height (eV) and width (nm). The last selection is the dimensions. The simulation can run in 1D, 2D, or 3D. However, if the dimensions were 2D or 3D, it would set the 1 or 2 other dimensions as infinite length, so the particle wouldn’t be able to go around it and would have to either reflect or transmit through. The incident angle could be controlled in higher dimensions, as well. \n\nFor the tech stack, I decided to use full-stack since it is not really backend-heavy: React, Vite, Tailwind, JavaScript, and some libraries. JavaScript does the calculations. Three js does the 3D graphic simulation. D3 js does the chart visualisations. MathJax shows the equation notation properly. You could see the computer calculating the results live and generating the simulation based on the calculations. This project was not really Computer Science heavy, but Physics and Mathematics heavy, as I would need to make sure each part of the process was correct and replicable. \n\nI have made the process a 10-step process:\n\n1. User selects variables \n2. Solve the Schrödinger equation in Region 1\n3. Solve the Schrödinger equation in Region 2\n4. Solve the Schrödinger equation in Region 3\n5. Apply boundary conditions \n6. Solve the full equation \n7. Calculating the Transmission probability with a ratio \n8. Generate probability density curve (Help with Visualisation)\n9. Find the probability beyond the barrier \n10. Show a simulation of the scenario (1 particle at a time or 100 particles)\n\nThe frontend UI is basic as it wasn’t the main point. I used sliders instead of number inputs to control the input diversity. As always, feedback or requests are always welcomed. Project ideas would be nice, too.\n\nSee you next week for the next project!\nThanks for reading!",
+    "week": 3,
+    "title": "Quantum Tunneling Simulator",
+    "repo": null,
+    "urn": "urn:li:ugcPost:7473820171267407872",
+    "tags": [
+      "Quantum Physics",
+      "Simulation"
+    ]
+  },
+  {
+    "url": "https://www.linkedin.com/feed/update/urn:li:activity:7477360322421391360/",
+    "week": 4,
+    "title": "DIY GPT",
+    "repo": "https://github.com/Philemon518/Week4-DIYGPT-",
+    "urn": "urn:li:ugcPost:7476355292394397696",
+    "tags": [
+      "NumPy",
+      "Language Models",
+      "Self-Attention"
+    ]
+  },
+  {
+    "url": "https://www.linkedin.com/posts/philemonmulunda_week-5-of-summer-projects-2026-living-activity-7479897029050081281-7KJm",
+    "body": "Week 5 of Summer Projects 2026! \n\nLiving alone abroad has taught me how important it is to be aware of my spending. Especially in America, where building an excellent credit score is vital. When I got my credit card, I noticed a lack of transparency around due dates, statement dates, and spending tracking, which increased the risk of missed payments. \n\nThat is why I decided to build this project. A finance app that tracks your spending, gives an analysis, and a forecast of your future spending if you keep it up. The forecast focuses on the percentage of credit limit you have. Above 10% usage is high, 5-10% is medium, and below 5% is low, because the credit system awards users with a 10% or below usage. \n\nThis project was interesting because finance apps usually have ties with credit card companies to allow transaction data access. I worked around this by using the Gmail API to give the app access to look at emails. Then I turned on email notification for every transaction in the credit card app. Just like that, I have transaction access.\n\nThe app is written in Flutter for mobile usage with smooth animations. I ran the app on my phone through Xcode for testing. Backend is Fast API and Uvicorn. If you want to try it out yourself, you can access the project in the GitHub Repository below.\n\nGitHub Repository:\nhttps://lnkd.in/eczxEiX2 \n\nAs always, feedback is appreciated. Project ideas or tips to improve the project.\n\nThanks for reading! See you next week!",
+    "week": 5,
+    "title": "Spending and Credit Tracker",
+    "repo": "https://github.com/Philemon518/FinanceApp",
+    "urn": "urn:li:ugcPost:7479689087533170688",
+    "tags": [
+      "Flutter",
+      "FastAPI",
+      "Gmail API"
+    ]
+  },
+  {
+    "url": "https://www.linkedin.com/posts/philemonmulunda_week-6-of-summer-projects-2026-with-the-activity-7482433730398162944-QcJ8",
+    "body": "Week 6 of Summer Projects 2026! \n\nWith the lack of internet access on airplanes, whenever I am travelling, I would use Ollama to run an offline model on my local MacBook to use as a short-term assistant. However, ollama has limited access to files and history. During the AI explosion, I wanted to create an app that would run a small AI on your phone offline for backpackers who are camping and have limited access to the internet. Although solutions like that already exist on the app store, I still want to do it justice by making a small MVP version of it on my Mac. \n\nI call it: Triple L-M. (Local LLM). Features include:\n1. Wikipedia article ingestion for offline retrieval \n2. Custom Wikipedia RAG system\n3. Knowledge graph display\n4. Chat history \n5. Specific articles downloaded display \n6. Chat GPT-inspired Green UI/UX\n\nThis was a great project to get even more familiar with RAG systems, but a great introduction for me to knowledge graphs. This project has inspired me to also start using Obsidian and build my own second brain that is accustomed to me. Hopefully, more of that in the future. \n\nGitHub Repository:\nhttps://lnkd.in/e6yra7UT \n\nThanks for reading!",
+    "week": 6,
+    "title": "Triple L-M",
+    "repo": "https://github.com/Philemon518/week6LocalLLM",
+    "urn": "urn:li:ugcPost:7482336733850832896",
+    "tags": [
+      "Offline AI",
+      "RAG",
+      "Knowledge Graphs"
+    ]
+  },
+  {
+    "url": "https://www.linkedin.com/posts/philemonmulunda_quantum-physics-article-activity-7484879777418522624-2qat",
+    "body": "Week 7 of Summer Projects 2026!\n\nWelcome to the final week of the Summer Projects 2026 series. This week, I wanted to present some of the work I have done in academia that the public has never seen. I want to share 3 papers that I have done in the past 3 years, which I enjoyed writing. It may not be polished, but it was fun researching and putting it all together in a paper. \n\n1. Water Electrolysis pH\nWater electrolysis has been and still is one of the biggest gold mines that I believe we are just sitting on. By Grade 12 of High school, I had done a handful of experiments with water electrolysis myself at home. When I got the opportunity to do a small chemistry research paper on whatever I wanted, it was a no-brainer. \n\nI decided to do a paper on finding the most efficient pH level of water for the electrolysis rate. The full paper can be accessed below.\n\nElectrolysis pH Paper:\nhttps://lnkd.in/ePsQNjEj \n\n2. Mathematics of Qubits\nIn the same year, I was tasked to write a small research paper for Mathematics. Before AI, the majority of the public believed Quantum Computing was going to be the next big thing, maybe still is. I had just finished my HKUST Quantum Technology Summer Programme, so Quantum Computing was fresh in my brain. \n\nI decided to write a paper on the Mathematics of a Qubit, even though it was a little beyond the scope. Explaining it from the ground up in mathematical terms. Read the full paper below.\n\nQubit Mathematics Paper:\nhttps://lnkd.in/efecV-KW \n\n3. Teleporters?\nAfter graduating High School, taking a gap year, interning, and returning to University for more Physics and Computer Science, I was tasked to write an article for my Modern Physics class. Each student’s article is stitched together to create a full magazine. Quantum Physics is vast and vague. Parts still being discovered and theorised. Main takeaway was: We know we don’t know things, but we don’t know what we don’t know as well. \n\nI decided to gather as much evidence to prove and explain that it is theoretically possible for a person to control the opening of a teleportation portal with black holes and futuristic quantum computers. Scientific terms: How can someone use quantum entanglement, quantum computers, worm holes, and Black holes in the perfect conditions to control black hole openings?  Full Paper below.\n\nQuantum Physics Article:\nhttps://lnkd.in/eB8-PJ4g\n\n\nThis series has been a great journey for me, as I learned a lot, but also learned what I am capable of. 50 days of constant pivoting from Quantum Physics to AI assistants to Knowledge Graphs to Useful Softwares… I hope you enjoyed it as much as I did, and as always, feedback is welcome.",
+    "week": 7,
+    "title": "Physics and Mathematics Papers",
+    "repo": null,
+    "urn": "urn:li:activity:7484879777418522624",
+    "tags": [
+      "Physics",
+      "Mathematics",
+      "Research"
+    ]
+  }
+]

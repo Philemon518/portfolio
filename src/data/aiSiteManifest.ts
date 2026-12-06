@@ -6,12 +6,6 @@ import {
   ARC_REACTOR_SIDE_TITLE,
 } from '../ui/ArcReactorDetailPanel';
 import { COFFEE_STATS_LINES } from '../ui/CoffeeHlDetailPanel';
-import {
-  FUSION_LAMP_MAIN_BODY,
-  FUSION_LAMP_MAIN_TITLE,
-  FUSION_LAMP_SIDE_PARAS,
-  FUSION_LAMP_SIDE_TITLE,
-} from '../ui/FusionLampDetailPanel';
 import { WHOAMI_BODY, WHOAMI_TITLE } from '../ui/JuggernogDetailPanel';
 import {
   PLATE_HK_HKUST_INTRO,
@@ -72,9 +66,9 @@ export interface AiSiteManifest {
 export const AI_SITE_MANIFEST: AiSiteManifest = {
   siteOverview: {
     purpose:
-      'This is philemonmulunda.com — an interactive 3D garage portfolio for Philemon Weiming Mulunda. The visual site is a React + Three.js scene where each object represents a project, experience, or personal story. Humans explore by hovering and clicking 3D objects; this manifest exposes the same content as plain text for AI agents that cannot reliably parse WebGL.',
+      'This is the personal portfolio of Philemon Weiming Mulunda. The scrolling portfolio presents selected work, tools, and experience. An optional 3D experience uses a Three.js garage where objects represent projects and stories.',
     interactionModel:
-      'On load, choose Fun Way (explore the 3D garage with mouse or optional MediaPipe hand control) or Boring Way (open the resume PDF). Hover an object to outline it; click to focus the camera and open a detail panel. Press Esc or click empty space to return. The MacBook opens nested laptop folders (JimBo, Roya Link) with README files and live demos.',
+      'The site opens on the scrolling portfolio. Project folders contain notes and demos, followed by the Skill Stack and experience timeline. On desktop, Get in touch lists email, LinkedIn, and GitHub and also opens the 3D garage. In Hand Control, move an open hand to aim, then tap thumb to index finger and release to click.',
     author: 'Philemon Weiming Mulunda',
     contact: {
       email: 'pwmulu25@stlawu.edu',
@@ -83,7 +77,7 @@ export const AI_SITE_MANIFEST: AiSiteManifest = {
       github: 'https://github.com/Philemon518',
       website: 'https://philemonmulunda.com',
     },
-    resumePdf: '/phil-resume.pdf',
+    resumePdf: '/Philemon_Mulunda_Resume.pdf?v=5e2b7eca',
     howToReadThisFile:
       'Machine-readable copy of all portfolio content. Also injected into the built HTML as #portfolio-ai-manifest and logged to the browser console as [portfolio-ai-manifest].',
   },
@@ -134,7 +128,6 @@ export const AI_SITE_MANIFEST: AiSiteManifest = {
       description: portfolioItems.projects.description,
       sections: {
         [ARC_REACTOR_MAIN_TITLE]: [ARC_REACTOR_MAIN_BODY, ARC_REACTOR_SIDE_TITLE, ...ARC_REACTOR_SIDE_PARAS],
-        [FUSION_LAMP_MAIN_TITLE]: [FUSION_LAMP_MAIN_BODY, FUSION_LAMP_SIDE_TITLE, ...FUSION_LAMP_SIDE_PARAS],
       },
     },
     {

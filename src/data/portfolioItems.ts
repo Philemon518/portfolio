@@ -1,3 +1,5 @@
+import { crvProject } from './engineeringProjects';
+
 export type ItemId =
   | 'crv'
   | 'juggernog'
@@ -36,12 +38,11 @@ export const defaultCamera: CameraPreset = {
 export const portfolioItems: Record<ItemId, PortfolioItem> = {
   crv: {
     id: 'crv',
-    shortLabel: '2000 CR-V',
-    name: 'Self-Mechanic Project',
+    shortLabel: '2001 CR-V',
+    name: crvProject.title,
     eyebrow: '',
     location: '',
-    description:
-      'I bought a 2000 First-Generation Honda CR-V as an engineering project. I love cars and engineering, so this went hand in hand. I am reworking the suspension kit, sound system, and damage repair from the past decades and past owners. After that, if I have enough time, I plan to implement my own navigation assistant called Sylvia into the head unit.',
+    description: crvProject.paragraphs[0] + ' ' + crvProject.outcome,
     details: [],
     camera: {
       position: [-5.15, 2.65, 4.35],
@@ -85,7 +86,7 @@ export const portfolioItems: Record<ItemId, PortfolioItem> = {
     name: "Phil's MacBook",
     eyebrow: '',
     location: '',
-    description: 'Here is a limited access to softwares made by Phil.',
+    description: 'Explore JimBo, Roya Link, Resume Agent, Summer Projects 2026, Trading Agent, and Engineering — with interactive demos and project notes.',
     details: [],
     camera: {
       position: [0.93, 1.84, 10.99],
@@ -95,17 +96,17 @@ export const portfolioItems: Record<ItemId, PortfolioItem> = {
   },
   projects: {
     id: 'projects',
-    shortLabel: 'Project Box',
-    name: "Phil's Engineering Projects",
+    shortLabel: 'Arc Reactor',
+    name: 'Real Life Iron Man Arc Reactor',
     eyebrow: '',
     location: '',
     description:
-      'These are some of the funniest and most interesting projects I have made.',
+      'Hands-on experiments in electrolysis, energy, and physical prototyping.',
     details: [],
     camera: {
-      position: [3.15, 4.15, 7.78],
-      target: [3.15, 0.9, 7.78],
-      fov: 26,
+      position: [2.63, 2.9, 10.35],
+      target: [2.79, 1.95, 7.81],
+      fov: 29,
     },
   },
   coffee: {
@@ -145,7 +146,7 @@ export const portfolioItems: Record<ItemId, PortfolioItem> = {
     eyebrow: '',
     location: '',
     description:
-      'BCC STI gap-year internship in Moss, Norway — full story in the panels when this plate is selected.',
+      'BCC STI operations and logistics internship in Moss, Norway — full story in the panels when this plate is selected.',
     details: [],
     camera: {
       position: [4.6, 4.95, 2.55],

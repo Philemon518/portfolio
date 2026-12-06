@@ -1416,3 +1416,97 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+body.mobile-garage .jimbo-demo-overlay,
+body.mobile-garage .roya-demo-overlay {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: 100vw;
+  max-height: 100svh;
+  padding:
+    calc(max(0.4rem, env(safe-area-inset-top)) + 2.5rem)
+    0.65rem
+    max(1.5rem, env(safe-area-inset-bottom));
+  overflow: hidden;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+body.mobile-garage .jimbo-demo-chrome,
+body.mobile-garage .roya-demo-chrome {
+  width: 100%;
+  max-width: 100%;
+  min-height: 0;
+  flex: 0 0 auto;
+  height: auto;
+  max-height: 52dvh;
+  margin: 0;
+  border-radius: 0.75rem;
+}
+
+body.mobile-garage .jimbo-demo-overlay .back-button,
+body.mobile-garage .roya-demo-overlay .back-button {
+  position: absolute;
+  top: max(0.4rem, env(safe-area-inset-top));
+  left: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  min-width: 0;
+  font-size: 0.75rem;
+}
+
+body.mobile-garage .jimbo-demo-header,
+body.mobile-garage .roya-demo-header {
+  padding: 0.55rem 0.75rem;
+}
+
+body.mobile-garage .jimbo-demo-header__title,
+body.mobile-garage .roya-demo-header__title {
+  font-size: 0.95rem;
+}
+
+body.mobile-garage .jimbo-demo-body,
+body.mobile-garage .roya-demo-body {
+  padding: 0.75rem 0.8rem 0.9rem;
+  gap: 0.55rem;
+}
+
+body.mobile-garage .jimbo-demo-h2 {
+  font-size: 1.1rem;
+}
+
+body.mobile-garage .jimbo-demo-label,
+body.mobile-garage .jimbo-demo-muted {
+  font-size: 0.82rem;
+}
+
+body.mobile-garage .jimbo-demo-textarea,
+body.mobile-garage .jimbo-demo-input {
+  font-size: 0.9rem;
+}
+
+body.mobile-garage .jimbo-demo-textarea-wrap {
+  flex: 0 0 auto;
+  min-height: 2.6rem;
+}
+
+body.mobile-garage .jimbo-demo-textarea-wrap .jimbo-demo-textarea,
+body.mobile-garage .jimbo-demo-textarea {
+  flex: 0 1 auto;
+  min-height: 2.6rem;
+}
+
+body.mobile-garage .jim3-exercise__timer-digits {
+  font-size: 2.4rem;
+}
+
+body.mobile-garage .jim3-exercise__star-icon {
+  font-size: 4.5rem;
+}
+
+body.mobile-garage .roya-demo-player-shell {
+  max-height: 28vh;
+}

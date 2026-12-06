@@ -8,7 +8,9 @@
     "build": "npm run verify:models && tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "verify:models": "node scripts/verify-model-assets.mjs"
+    "verify:models": "node scripts/verify-model-assets.mjs",
+    "test:tour": "node --test scripts/test-tour.mjs",
+    "optimize:models": "node scripts/optimize-models.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^0.10.21",

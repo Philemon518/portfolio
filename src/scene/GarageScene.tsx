@@ -1,254 +1,23 @@
 import {
-  ReactNode,
+  type ReactNode,
   Suspense,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { ContactShadows, PerspectiveCamera, useCursor, useGLTF } from '@react-three/drei';
+import { ContactShadows, Html, PerspectiveCamera, useCursor, useGLTF } from '@react-three/drei';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import { EffectComposer, Outline, Selection, Select } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { defaultCamera, ItemId, portfolioItems } from '../data/portfolioItems';
-import { JIMBO_README_MD_TEXT, ROYA_LINK_README_MD_TEXT } from '../data/laptopReadmeTexts';
-import { isDesktopEnvironment } from '../lib/desktopGate';
-import { PORTFOLIO_MODEL_URLS, scheduleCrVModelPreload } from '../lib/preloadPortfolioModels';
-import { JimBoDemoApp } from '../ui/JimBoDemoApp';
-import { RoyaLinkDemoApp } from '../ui/RoyaLinkDemoApp';
+import { ProjectExplorer } from '../ui/ProjectExplorer';
 import { GarageTextures, useGarageTextures } from './garageTextures';
+import { WorkshopEnvironment } from './WorkshopEnvironment';
+import { PORTFOLIO_MODEL_URLS } from '../lib/preloadPortfolioModels';
 
 type Triplet = [number, number, number];
-type LaptopFolderId = 'JimBo' | 'Roya Link';
-
-interface ScreenRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** In-finder press animation (folder icon, file row, or Back) before the view change. */
-type LaptopFinderBounce =
-  | { kind: 'folder'; id: LaptopFolderId; t: number }
-  | { kind: 'back'; t: number }
-  | { kind: 'file'; openFolder: LaptopFolderId; fileIndex: number; t: number };
-
-/** RAF state driving `LaptopFinderBounce` for the active animation. */
-type LaptopBounceRafState =
-  | { startMs: number; kind: 'open'; targetFolder: LaptopFolderId }
-  | { startMs: number; kind: 'back' }
-  | { startMs: number; kind: 'file'; openFolder: LaptopFolderId; fileIndex: number };
-
-const FINDER_BOUNCE_DURATION_SEC = 0.44;
-
-function finderBounceScale(t: number): number {
-  const p = Math.min(1, Math.max(0, t));
-  if (p === 0 || p === 1) {
-    return 1;
-  }
-  const e0 = 0.34;
-  const e1 = 0.68;
-  const a = 0.88;
-  const b = 1.05;
-  if (p < e0) {
-    return THREE.MathUtils.lerp(1, a, THREE.MathUtils.smootherstep(p, 0, e0));
-  }
-  if (p < e1) {
-    return THREE.MathUtils.lerp(a, b, THREE.MathUtils.smootherstep(p, e0, e1));
-  }
-  return THREE.MathUtils.lerp(b, 1, THREE.MathUtils.smootherstep(p, e1, 1));
-}
-
-function withRectBounce(
-  ctx: CanvasRenderingContext2D,
-  rect: ScreenRect,
-  scale: number,
-  draw: () => void,
-) {
-  if (Math.abs(scale - 1) < 0.001) {
-    draw();
-    return;
-  }
-  const cx = rect.x + rect.width / 2;
-  const cy = rect.y + rect.height / 2;
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(scale, scale);
-  ctx.translate(-cx, -cy);
-  draw();
-  ctx.restore();
-}
-
-type LaptopFinderLogos = Partial<Record<LaptopFolderId, HTMLImageElement | HTMLCanvasElement>>;
-
-/**
- * Opaque “black” background in a PNG (no alpha) is drawn on white as a dark box.
- * Turn almost-uniformly-dark pixels to white so the mark sits on a clean well.
- * Uses per-channel dark test; tune if orange edges are eaten.
- */
-function whitenDarkBackgroundInPlace(source: HTMLImageElement, threshold = 32): HTMLCanvasElement {
-  const w = source.naturalWidth;
-  const h = source.naturalHeight;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const c2d = c.getContext('2d', { willReadFrequently: true });
-  if (!c2d) {
-    return c;
-  }
-  c2d.drawImage(source, 0, 0);
-  if (w === 0 || h === 0) {
-    return c;
-  }
-  const id = c2d.getImageData(0, 0, w, h);
-  const { data } = id;
-  for (let i = 0; i < data.length; i += 4) {
-    const r = data[i] ?? 0;
-    const g = data[i + 1] ?? 0;
-    const b = data[i + 2] ?? 0;
-    if (r < threshold && g < threshold && b < threshold) {
-      data[i] = 255;
-      data[i + 1] = 255;
-      data[i + 2] = 255;
-      data[i + 3] = 255;
-    }
-  }
-  c2d.putImageData(id, 0, 0);
-  return c;
-}
-
-function canvasImageSize(src: HTMLImageElement | HTMLCanvasElement): { w: number; h: number } {
-  if (src instanceof HTMLImageElement) {
-    return { w: src.naturalWidth, h: src.naturalHeight };
-  }
-  return { w: src.width, h: src.height };
-}
-
-/** Paints a bitmap in a box with "contain" scaling. `scaleMult` can enlarge the draw (use with ctx.clip to the well). */
-function drawImageContain(
-  ctx: CanvasRenderingContext2D,
-  src: HTMLImageElement | HTMLCanvasElement,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  options?: { scaleMult?: number },
-) {
-  const { w: sw, h: sh } = canvasImageSize(src);
-  if (sw === 0 || sh === 0) {
-    return;
-  }
-  const { scaleMult = 1 } = options ?? {};
-  const s = Math.min(w / sw, h / sh) * scaleMult;
-  const dw = sw * s;
-  const dh = sh * s;
-  ctx.drawImage(src, x + (w - dw) * 0.5, y + (h - dh) * 0.5, dw, dh);
-}
-
-interface LaptopFile {
-  name: string;
-  badge: string;
-  /** Finder list “Kind” column (right). */
-  kind: string;
-  /** If set, row click opens this URL in a new tab (e.g. JimBo.web). */
-  openUrl?: string;
-  /** If set, row click opens the full-page in-site document reader (e.g. JimBo README). */
-  openDocumentText?: string;
-  /** Portfolio-only React overlay (in-laptop demos). */
-  openDemoApp?: 'jimbo-demo' | 'roya-demo';
-}
-
-type LaptopTextDocument = { fileName: string; body: string };
-
-/** Split body on blank lines; paragraphs starting with `## ` render as centered bold subheads (strip marker). */
-function laptopDocumentRestBlocks(rest: string) {
-  return rest
-    .split(/\n\n+/)
-    .map((c) => c.trim())
-    .filter(Boolean)
-    .map((block, idx) => {
-      if (block.startsWith('## ')) {
-        return (
-          <p key={idx} className="laptop-text-page-doc-h2">
-            {block.slice(3).trim()}
-          </p>
-        );
-      }
-      return (
-        <pre key={idx} className="laptop-text-page-rest">
-          {block}
-        </pre>
-      );
-    });
-}
-
-/**
- * macOS-style plain-text reader (HTML). Mounted to `document.body` via `createRoot` in `Laptop` — not a child
- * of the R3F tree, so the overlay can cover the app with padding to keep the site context visible.
- */
-function LaptopTextDocumentPage({
-  doc,
-  folderName,
-  onClose,
-}: {
-  doc: LaptopTextDocument;
-  folderName: LaptopFolderId;
-  onClose: () => void;
-}) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') {
-        return;
-      }
-      e.preventDefault();
-      onClose();
-    };
-    document.addEventListener('keydown', onKey, { capture: true });
-    return () => document.removeEventListener('keydown', onKey, { capture: true });
-  }, [onClose]);
-
-  const firstNl = doc.body.indexOf('\n');
-  const leadLine = (firstNl === -1 ? doc.body : doc.body.slice(0, firstNl)).trim();
-  const rest = firstNl === -1 ? '' : doc.body.slice(firstNl + 1);
-
-  return (
-    <div
-      className="laptop-text-page-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-label={doc.fileName}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <button type="button" className="back-button laptop-text-page-back-hud" onClick={() => onClose()}>
-        Back
-      </button>
-      <div
-        className="laptop-text-page-chrome"
-        onMouseDown={(e) => {
-          e.stopPropagation();
-        }}
-      >
-        <header className="laptop-text-page-titlebar">
-          <span className="laptop-text-page-titlebar-name">{doc.fileName}</span>
-          <span className="laptop-text-page-breadcrumb">Portfolio / {folderName}</span>
-        </header>
-        <div className="laptop-text-page-body">
-          {leadLine ? <p className="laptop-text-page-lead">{leadLine}</p> : null}
-          {rest ? laptopDocumentRestBlocks(rest) : null}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 interface GarageSceneProps {
   activeId: ItemId | null;
   cameraDebugEnabled: boolean;
@@ -256,13 +25,17 @@ interface GarageSceneProps {
   onHoverChange: (id: ItemId | null) => void;
   onCameraPoseChange: (pose: CameraDebugPose) => void;
   onSelect: (id: ItemId) => void;
-  /** When the engineering box is open, which interior model is highlighted (null = overview). */
-  projectsModelFocus: 'arc' | 'fusion' | null;
-  onProjectsModelSelect: (id: 'arc' | 'fusion' | null) => void;
+  /** Optional focused reactor camera in Hand Control. */
+  projectsModelFocus: 'arc' | null;
+  onProjectsModelSelect: (id: 'arc' | null) => void;
   /** `Date.now()` deadline; while before this, all hoverable props flash outline (Hint button). */
   hintOutlineUntilMs: number | null;
   /** When set, only this object is mounted (mobile one-at-a-time). */
   soloId?: ItemId | null;
+  cameraControlled?: boolean;
+  loadedItems?: ItemId[];
+  screenExplorer?: boolean;
+  reducedMotion?: boolean;
 }
 
 interface CameraDebugPose {
@@ -274,6 +47,7 @@ interface CameraDebugPose {
 
 interface InteractiveGroupProps {
   id: ItemId;
+  visible?: boolean;
   hoveredId: ItemId | null;
   onHoverChange: (id: ItemId | null) => void;
   onSelect: (id: ItemId) => void;
@@ -307,34 +81,26 @@ const tempDirection = new THREE.Vector3();
 const tempRight = new THREE.Vector3();
 const tempLookTarget = new THREE.Vector3();
 const worldUp = new THREE.Vector3(0, 1, 0);
-/** Scratch for engineering focus lights (camera-relative → lift-local). */
-const projViewLightCam = new THREE.Vector3();
-/** Tri-light rig above floating piece (world space scratch). */
-const projFloatItemW = new THREE.Vector3();
-const projFloatE1 = new THREE.Vector3();
-const projFloatE2 = new THREE.Vector3();
-const projFloatLightWorld = new THREE.Vector3();
 
 /** World transform of the engineering `InteractiveGroup` (matches scene JSX). */
 const projectsGroupEuler = new THREE.Euler(0, -0.08, 0);
 const projectsGroupOrigin = new THREE.Vector3(3.15, 1.06, 7.78);
 
-/** Box-local rest anchor for camera look-at (matches lift parent: interior Y + lift). Updated each frame in `ProjectInteriorModel`. */
-const projectsPieceLiftLocalY = { arc: 0 as number, fusion: 0 as number };
+/** Live desk-reactor lift, shared with the Hand Control camera. */
+const projectsPieceLiftLocalY = { arc: 0 };
 
-const PROJECTS_PIECE_LOCAL_REST: Record<'arc' | 'fusion', THREE.Vector3> = {
-  arc: new THREE.Vector3(-0.36, 0.34, 0),
-  fusion: new THREE.Vector3(0.28, 0.32, 0.02),
+const PROJECTS_PIECE_LOCAL_REST: Record<'arc', THREE.Vector3> = {
+  arc: new THREE.Vector3(-0.36, 0.515, 0),
 };
 
-function projectsPieceWorldTarget(piece: 'arc' | 'fusion', out: THREE.Vector3, liftLocalY = 0) {
+function projectsPieceWorldTarget(piece: 'arc', out: THREE.Vector3, liftLocalY = 0) {
   out.copy(PROJECTS_PIECE_LOCAL_REST[piece]);
   out.y += liftLocalY;
   out.applyEuler(projectsGroupEuler).add(projectsGroupOrigin);
 }
 
-/** Eye-level hero shot from the cardboard-label side (+local Z), looking into the box (avoids side flaps). */
-function projectsPieceHorizontalCameraPreset(piece: 'arc' | 'fusion'): { position: Triplet; target: Triplet; fov: number } {
+/** Eye-level view of the selected reactor above the desk. */
+function projectsPieceHorizontalCameraPreset(piece: 'arc'): { position: Triplet; target: Triplet; fov: number } {
   const target = new THREE.Vector3();
   projectsPieceWorldTarget(piece, target, projectsPieceLiftLocalY[piece]);
 
@@ -348,7 +114,7 @@ function projectsPieceHorizontalCameraPreset(piece: 'arc' | 'fusion'): { positio
   }
 
   const dist = 2.24;
-  const lateral = piece === 'arc' ? -0.34 : 0.34;
+  const lateral = -0.34;
   const eye = 0.54;
 
   const position = target
@@ -366,130 +132,6 @@ function projectsPieceHorizontalCameraPreset(piece: 'arc' | 'fusion'): { positio
 
 const HOVER_OUTLINE_COLOR = 0xffffff;
 const MODEL_OUTLINE_IDS: ItemId[] = ['coffee', 'crv', 'laptop'];
-const LAPTOP_CANVAS_WIDTH = 1440;
-const LAPTOP_CANVAS_HEIGHT = 900;
-const LAPTOP_SCREEN_WIDTH = 0.272;
-const LAPTOP_SCREEN_HEIGHT = 0.17;
-const LAPTOP_SCREEN_CENTER_X = 0;
-const LAPTOP_SCREEN_CENTER_Y = 0.121;
-const LAPTOP_SCREEN_CENTER_Z = -0.1062;
-const LAPTOP_HOTSPOT_Z = 0.00035;
-const finderWindow = {
-  x: 150,
-  y: 110,
-  width: 1040,
-  height: 610,
-  toolbarHeight: 64,
-  sidebarWidth: 220,
-};
-/* Main “Portfolio” view: big folder tiles (outline + inner logo) — must match main-area drawing. */
-const laptopFolderRects: Record<LaptopFolderId, ScreenRect> = {
-  JimBo: { x: 400, y: 192, width: 300, height: 200 },
-  'Roya Link': { x: 720, y: 192, width: 300, height: 200 },
-};
-
-function laptopFolderTitleFontCss(folderName: LaptopFolderId, sizePx: number, weight: number): string {
-  if (folderName === 'JimBo') {
-    return `${weight} ${String(sizePx)}px Fredoka, sans-serif`;
-  }
-  return `${weight} ${String(sizePx)}px Ubuntu, "Ubuntu", sans-serif`;
-}
-
-/* Sidebar: reserve vertical space for Back, then the rest of the list starts below (no overlap with FAVORITES). */
-const SIDEBAR_BACK_TOP = 12;
-const SIDEBAR_BACK_HEIGHT = 36;
-const SIDEBAR_GAP_BELOW_BACK = 18;
-function sidebarContentStartBaseline(): number {
-  return (
-    finderWindow.y + finderWindow.toolbarHeight + SIDEBAR_BACK_TOP + SIDEBAR_BACK_HEIGHT + SIDEBAR_GAP_BELOW_BACK
-  );
-}
-
-/** Back control (sidebar, in its own row — not in the top toolbar). */
-const laptopSidebarBackRect: ScreenRect = (() => {
-  const t = finderWindow.y + finderWindow.toolbarHeight;
-  return {
-    x: finderWindow.x + 8,
-    y: t + SIDEBAR_BACK_TOP,
-    width: finderWindow.sidebarWidth - 16,
-    height: SIDEBAR_BACK_HEIGHT,
-  };
-})();
-
-function laptopSidebarRowRect(baselineY: number): ScreenRect {
-  return {
-    x: finderWindow.x + 2,
-    y: baselineY - 22,
-    width: finderWindow.sidebarWidth - 4,
-    height: 32,
-  };
-}
-
-/** Click targets for sidebar nav (must match `drawLaptopFinderTexture` sidebarY walk; see `sidebarContentStartBaseline`). */
-function getLaptopSidebarNavRects() {
-  const f0 = sidebarContentStartBaseline();
-  return {
-    recents: laptopSidebarRowRect(f0 + 28),
-    applications: laptopSidebarRowRect(f0 + 28 + 34),
-    desktop: laptopSidebarRowRect(f0 + 28 + 34 * 2),
-    jimbo: laptopSidebarRowRect(f0 + 28 + 34 * 3 + 12 + 28),
-    roya: laptopSidebarRowRect(f0 + 28 + 34 * 3 + 12 + 28 + 34),
-  };
-}
-const laptopFolders: Record<LaptopFolderId, { accent: string; files: LaptopFile[] }> = {
-  JimBo: {
-    accent: '#76a6ff',
-    files: [
-      {
-        name: 'README.md',
-        badge: 'MD',
-        kind: 'Markdown',
-        openDocumentText: JIMBO_README_MD_TEXT,
-      },
-      {
-        name: 'JimBo_demo.exe',
-        badge: 'DEMO',
-        kind: 'Application',
-        openDemoApp: 'jimbo-demo',
-      },
-      { name: 'JimBo.web', badge: 'WEB', kind: 'Web address', openUrl: 'https://jimboblog.fit' },
-    ],
-  },
-  'Roya Link': {
-    accent: '#79c89d',
-    files: [
-      {
-        name: 'README.md',
-        badge: 'MD',
-        kind: 'Markdown',
-        openDocumentText: ROYA_LINK_README_MD_TEXT,
-      },
-      {
-        name: 'RoyaLink_demo.exe',
-        badge: 'DEMO',
-        kind: 'Application',
-        openDemoApp: 'roya-demo',
-      },
-      {
-        name: 'RoyaLink.web',
-        badge: 'WEB',
-        kind: 'Web address',
-        openUrl:
-          'https://www.roya-link.org/?utm_source=ig&utm_medium=social&utm_content=link_in_bio',
-      },
-    ],
-  },
-};
-
-function getLaptopFileRowRect(openFolder: LaptopFolderId, fileIndex: number): ScreenRect {
-  const mainX = finderWindow.x + finderWindow.sidebarWidth + 42;
-  const mainY = finderWindow.y + finderWindow.toolbarHeight + 40;
-  const tableY = mainY + 58;
-  const rowY = tableY + 66 + fileIndex * 98;
-  const contentWidth = finderWindow.width - finderWindow.sidebarWidth - 74;
-  return { x: mainX, y: rowY, width: contentWidth, height: 84 };
-}
-
 function vectorToTriplet(vector: THREE.Vector3): Triplet {
   return [vector.x, vector.y, vector.z];
 }
@@ -534,6 +176,7 @@ function useFittedGLTF(
   // finish loading after that, so force a repaint when each model hydrates.
   useLayoutEffect(() => {
     invalidate();
+    window.dispatchEvent(new Event('portfolio:model-ready'));
   }, [gltf, invalidate, url]);
 
   return useMemo<FittedGLTF>(() => {
@@ -606,318 +249,9 @@ function useFittedGLTF(
   ]);
 }
 
-function screenRectToPlane(rect: ScreenRect) {
-  const centerX = rect.x + rect.width / 2;
-  const centerY = rect.y + rect.height / 2;
-
-  return {
-    position: [
-      LAPTOP_SCREEN_CENTER_X + (centerX / LAPTOP_CANVAS_WIDTH - 0.5) * LAPTOP_SCREEN_WIDTH,
-      LAPTOP_SCREEN_CENTER_Y + (0.5 - centerY / LAPTOP_CANVAS_HEIGHT) * LAPTOP_SCREEN_HEIGHT,
-      LAPTOP_SCREEN_CENTER_Z + LAPTOP_HOTSPOT_Z,
-    ] as Triplet,
-    size: [
-      (rect.width / LAPTOP_CANVAS_WIDTH) * LAPTOP_SCREEN_WIDTH,
-      (rect.height / LAPTOP_CANVAS_HEIGHT) * LAPTOP_SCREEN_HEIGHT,
-    ] as [number, number],
-  };
-}
-
-function fillRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, width, height, radius);
-  ctx.fill();
-}
-
-function strokeRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, width, height, radius);
-  ctx.stroke();
-}
-
-function drawLaptopFinderTexture(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  openFolder: LaptopFolderId | null,
-  bounce: LaptopFinderBounce | null = null,
-  folderLogos: LaptopFinderLogos | null = null,
-  textDocument: LaptopTextDocument | null = null,
-) {
-  ctx.clearRect(0, 0, width, height);
-
-  ctx.save();
-  ctx.shadowColor = 'rgba(10, 14, 24, 0.36)';
-  ctx.shadowBlur = 42;
-  ctx.shadowOffsetY = 18;
-  ctx.fillStyle = 'rgba(242, 244, 248, 0.9)';
-  fillRoundedRect(ctx, finderWindow.x, finderWindow.y, finderWindow.width, finderWindow.height, 28);
-  ctx.restore();
-
-  ctx.fillStyle = 'rgba(246, 247, 250, 0.95)';
-  fillRoundedRect(ctx, finderWindow.x, finderWindow.y, finderWindow.width, finderWindow.height, 28);
-
-  /* Clip: sidebar + main use fillRect; without clip they square off the window's bottom corners. */
-  const fwR = 28;
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(finderWindow.x, finderWindow.y, finderWindow.width, finderWindow.height, fwR);
-  ctx.clip();
-
-  ctx.fillStyle = 'rgba(236, 239, 244, 0.92)';
-  fillRoundedRect(ctx, finderWindow.x, finderWindow.y, finderWindow.width, finderWindow.toolbarHeight, 28);
-  ctx.fillRect(
-    finderWindow.x,
-    finderWindow.y + finderWindow.toolbarHeight - 28,
-    finderWindow.width,
-    28,
-  );
-
-  ctx.fillStyle = '#e7ebf0';
-  ctx.fillRect(
-    finderWindow.x,
-    finderWindow.y + finderWindow.toolbarHeight,
-    finderWindow.sidebarWidth,
-    finderWindow.height - finderWindow.toolbarHeight,
-  );
-
-  ctx.fillStyle = '#fbfbfd';
-  ctx.fillRect(
-    finderWindow.x + finderWindow.sidebarWidth,
-    finderWindow.y + finderWindow.toolbarHeight,
-    finderWindow.width - finderWindow.sidebarWidth,
-    finderWindow.height - finderWindow.toolbarHeight,
-  );
-
-  [
-    { x: finderWindow.x + 26, color: '#ff5f57' },
-    { x: finderWindow.x + 50, color: '#ffbd2f' },
-    { x: finderWindow.x + 74, color: '#28c840' },
-  ].forEach((light) => {
-    ctx.fillStyle = light.color;
-    ctx.beginPath();
-    ctx.arc(light.x, finderWindow.y + 24, 7, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  ctx.fillStyle = '#ffffff';
-  fillRoundedRect(ctx, finderWindow.x + finderWindow.width - 214, finderWindow.y + 16, 174, 30, 15);
-  ctx.fillStyle = '#98a1ae';
-  ctx.font = '500 14px "SF Pro Display", "Segoe UI", sans-serif';
-  ctx.fillText('Search', finderWindow.x + finderWindow.width - 152, finderWindow.y + 35);
-
-  ctx.fillStyle = '#505868';
-  ctx.font = '700 18px "SF Pro Display", "Segoe UI", sans-serif';
-  ctx.textAlign = 'center';
-  const toolbarTitle = textDocument?.fileName ?? openFolder ?? 'Portfolio';
-  ctx.fillText(toolbarTitle, finderWindow.x + finderWindow.width / 2, finderWindow.y + 33);
-  ctx.textAlign = 'left';
-
-  const backEnabled = Boolean(openFolder) || Boolean(textDocument);
-  const backBounce = bounce?.kind === 'back' ? finderBounceScale(bounce.t) : 1;
-  const b = laptopSidebarBackRect;
-  withRectBounce(ctx, b, backBounce, () => {
-    ctx.fillStyle = backEnabled ? '#dde6f4' : '#edf0f4';
-    fillRoundedRect(ctx, b.x, b.y, b.width, b.height, 10);
-    ctx.strokeStyle = backEnabled ? 'rgba(68, 97, 145, 0.18)' : 'rgba(124, 132, 144, 0.12)';
-    ctx.lineWidth = 1.2;
-    strokeRoundedRect(ctx, b.x, b.y, b.width, b.height, 10);
-    const midY = b.y + b.height * 0.5;
-    ctx.strokeStyle = backEnabled ? '#426aa7' : '#99a3b1';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(b.x + 16, midY);
-    ctx.lineTo(b.x + 26, midY - 6);
-    ctx.moveTo(b.x + 16, midY);
-    ctx.lineTo(b.x + 26, midY + 6);
-    ctx.stroke();
-    ctx.fillStyle = backEnabled ? '#33578f' : '#97a1ae';
-    ctx.font = '600 15px "SF Pro Display", "Segoe UI", sans-serif';
-    ctx.fillText('Back', b.x + 40, b.y + 24);
-  });
-
-  const sidebarX = finderWindow.x + 28;
-  const f0 = sidebarContentStartBaseline();
-  let sidebarY = f0;
-
-  ctx.fillStyle = '#8f97a6';
-  ctx.font = '700 12px "SF Pro Display", "Segoe UI", sans-serif';
-  ctx.fillText('FAVORITES', sidebarX, sidebarY);
-  sidebarY += 28;
-
-  ['Recents', 'Applications', 'Desktop'].forEach((entry) => {
-    ctx.fillStyle = '#5f6877';
-    ctx.font = '500 17px "SF Pro Display", "Segoe UI", sans-serif';
-    ctx.fillText(entry, sidebarX + 18, sidebarY);
-    sidebarY += 34;
-  });
-
-  sidebarY += 12;
-  ctx.fillStyle = '#8f97a6';
-  ctx.font = '700 12px "SF Pro Display", "Segoe UI", sans-serif';
-  ctx.fillText('PROJECTS', sidebarX, sidebarY);
-  sidebarY += 28;
-
-  (Object.keys(laptopFolders) as LaptopFolderId[]).forEach((folderName) => {
-    const isActive = folderName === openFolder;
-    if (isActive) {
-      ctx.fillStyle = 'rgba(118, 166, 255, 0.18)';
-      fillRoundedRect(ctx, sidebarX - 12, sidebarY - 20, 184, 28, 10);
-    }
-    ctx.fillStyle = isActive ? '#274f8e' : '#545d6c';
-    ctx.font = isActive
-      ? '700 17px "SF Pro Display", "Segoe UI", sans-serif'
-      : '500 17px "SF Pro Display", "Segoe UI", sans-serif';
-    ctx.fillText(folderName, sidebarX + 18, sidebarY);
-    sidebarY += 34;
-  });
-
-  const mainX = finderWindow.x + finderWindow.sidebarWidth + 42;
-  const mainY = finderWindow.y + finderWindow.toolbarHeight + 40;
-
-  if (!openFolder) {
-    (Object.entries(laptopFolderRects) as [LaptopFolderId, ScreenRect][]).forEach(([folderName, rect]) => {
-      const isBouncingThis =
-        bounce?.kind === 'folder' && bounce.id === folderName ? finderBounceScale(bounce.t) : 1;
-      const img = folderLogos?.[folderName];
-
-      withRectBounce(ctx, rect, isBouncingThis, () => {
-        ctx.fillStyle = '#ffffff';
-        fillRoundedRect(ctx, rect.x, rect.y, rect.width, rect.height, 28);
-        ctx.strokeStyle = 'rgba(92, 106, 128, 0.12)';
-        ctx.lineWidth = 2;
-        strokeRoundedRect(ctx, rect.x, rect.y, rect.width, rect.height, 28);
-
-        const padX = 18;
-        const padT = 18;
-        const logoBoxH = 120;
-        const iX = rect.x + padX;
-        const iY = rect.y + padT;
-        const iW = rect.width - padX * 2;
-        const iH = logoBoxH;
-        ctx.fillStyle = '#ffffff';
-        fillRoundedRect(ctx, iX, iY, iW, iH, 22);
-        if (img) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.roundRect(iX, iY, iW, iH, 22);
-          ctx.clip();
-          if (folderName === 'JimBo') {
-            /* `source-over` on white so transparent areas of the PNG read white; do not use "screen" on a white well (washes the whole mark out). */
-            const ins = 10;
-            drawImageContain(ctx, img, iX + ins, iY + ins, iW - ins * 2, iH - ins * 2);
-          } else {
-            /* Roya: scale up; clip keeps it inside the rounded well. */
-            drawImageContain(ctx, img, iX, iY, iW, iH, { scaleMult: 1.52 });
-          }
-          ctx.restore();
-        }
-
-        ctx.fillStyle = '#1e2633';
-        ctx.font = laptopFolderTitleFontCss(folderName, 24, folderName === 'JimBo' ? 600 : 500);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
-        ctx.fillText(folderName, rect.x + rect.width * 0.5, iY + iH + 28);
-        ctx.fillStyle = '#7a8493';
-        ctx.font = '500 14px "SF Pro Display", "Segoe UI", sans-serif';
-        ctx.fillText(`${laptopFolders[folderName].files.length} files`, rect.x + rect.width * 0.5, iY + iH + 50);
-        ctx.textAlign = 'left';
-      });
-    });
-  } else {
-    const folderData = laptopFolders[openFolder];
-    const contentWidth = finderWindow.width - finderWindow.sidebarWidth - 74;
-
-    ctx.fillStyle = '#1f2633';
-    ctx.font = laptopFolderTitleFontCss(openFolder, 30, openFolder === 'JimBo' ? 600 : 500);
-    ctx.fillText(openFolder, mainX, mainY);
-    ctx.fillStyle = '#7d8794';
-    ctx.font = '500 17px "SF Pro Display", "Segoe UI", sans-serif';
-    ctx.fillText(`Portfolio / ${openFolder}`, mainX, mainY + 34);
-
-    const tableX = mainX;
-    const tableY = mainY + 58;
-
-    ctx.fillStyle = '#eff2f7';
-    fillRoundedRect(ctx, tableX, tableY, contentWidth, 52, 18);
-    ctx.fillStyle = '#697180';
-    ctx.font = '600 14px "SF Pro Display", "Segoe UI", sans-serif';
-    ctx.fillText('Name', tableX + 28, tableY + 36);
-    ctx.fillText('Kind', tableX + 610, tableY + 36);
-
-    folderData.files.forEach((file, index) => {
-      const rowY = tableY + 66 + index * 98;
-      const rowRect: ScreenRect = { x: tableX, y: rowY, width: contentWidth, height: 84 };
-      const isBouncingThis =
-        bounce?.kind === 'file' &&
-        bounce.openFolder === openFolder &&
-        bounce.fileIndex === index
-          ? finderBounceScale(bounce.t)
-          : 1;
-
-      withRectBounce(ctx, rowRect, isBouncingThis, () => {
-        ctx.fillStyle = '#ffffff';
-        fillRoundedRect(ctx, tableX, rowY, contentWidth, 84, 18);
-        ctx.strokeStyle = 'rgba(103, 113, 128, 0.08)';
-        ctx.lineWidth = 1;
-        strokeRoundedRect(ctx, tableX, rowY, contentWidth, 84, 18);
-
-        ctx.fillStyle =
-          file.badge === 'APP'
-            ? '#cfdcff'
-            : file.badge === 'WEB'
-              ? '#d9f0e4'
-              : file.badge === 'MD'
-                ? '#ebe4f2'
-                : file.badge === 'DEMO'
-                  ? '#d4e8ff'
-                  : '#edf1f6';
-        fillRoundedRect(ctx, tableX + 24, rowY + 18, 70, 48, 14);
-        ctx.fillStyle =
-          file.badge === 'APP'
-            ? '#4d69a3'
-            : file.badge === 'WEB'
-              ? '#45755e'
-              : file.badge === 'MD'
-                ? '#6b4f8a'
-                : file.badge === 'DEMO'
-                  ? '#1e4bb8'
-                  : '#6f7887';
-        ctx.font = '700 14px "SF Pro Display", "Segoe UI", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
-        ctx.fillText(file.badge, tableX + 24 + 35, rowY + 46);
-        ctx.textAlign = 'left';
-
-        ctx.fillStyle = '#1f2633';
-        ctx.font = '700 24px "SF Pro Display", "Segoe UI", sans-serif';
-        ctx.fillText(file.name, tableX + 118, rowY + 38);
-        ctx.fillStyle = '#6f7887';
-        ctx.font = '500 16px "SF Pro Display", "Segoe UI", sans-serif';
-        ctx.fillText(file.kind, tableX + 610, rowY + 38);
-      });
-    });
-  }
-
-  ctx.restore();
-}
-
 function InteractiveGroup({
   id,
+  visible = true,
   hoveredId,
   onHoverChange,
   onSelect,
@@ -957,10 +291,12 @@ function InteractiveGroup({
 
   return (
     <group
+      name={`tour-object-${id}`}
+      visible={visible}
       position={position}
       rotation={rotation}
       scale={scale}
-      {...(!hitbox
+      {...(!hitbox && visible
         ? {
             onClick: handleClick,
             onPointerEnter: handlePointerEnter,
@@ -968,7 +304,7 @@ function InteractiveGroup({
           }
         : {})}
     >
-      {hitbox ? (
+      {hitbox && visible ? (
         <mesh
           position={hitbox.position}
           rotation={hitbox.rotation}
@@ -992,13 +328,15 @@ function CameraRig({
   onCameraPoseChange,
   onViewSettledChange,
   zoomOut = 1,
+  reducedMotion = false,
 }: {
   activeId: ItemId | null;
-  projectsModelFocus: 'arc' | 'fusion' | null;
+  projectsModelFocus: 'arc' | null;
   cameraDebugEnabled: boolean;
   onCameraPoseChange: (pose: CameraDebugPose) => void;
   onViewSettledChange: (settled: boolean) => void;
   zoomOut?: number;
+  reducedMotion?: boolean;
 }) {
   const { camera, invalidate } = useThree();
   const lookAt = useRef(new THREE.Vector3(...defaultCamera.target));
@@ -1117,6 +455,7 @@ function CameraRig({
 
   useFrame((_, delta) => {
     const perspectiveCamera = camera as THREE.PerspectiveCamera;
+    if (perspectiveCamera.view?.enabled) perspectiveCamera.clearViewOffset();
 
     if (cameraDebugEnabled && !activeId) {
       const moveSpeed = keyState.current.shift ? 9.5 : 4.4;
@@ -1206,7 +545,7 @@ function CameraRig({
     }
 
     const projectsPieceFocused = activeId === 'projects' && projectsModelFocus;
-    const blend = 1 - Math.exp(-delta * (projectsPieceFocused ? 8.2 : 3.6));
+    const blend = reducedMotion ? 1 : 1 - Math.exp(-delta * (projectsPieceFocused ? 8.2 : 3.6));
 
     perspectiveCamera.position.lerp(tempPosition, blend);
     lookAt.current.lerp(tempTarget, blend);
@@ -1286,7 +625,7 @@ function GarageShell({ textures }: { textures: GarageTextures }) {
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[24, 22]} />
-        <meshStandardMaterial map={textures.floor} color="#6a584a" roughness={1} metalness={0.08} />
+        <meshStandardMaterial map={textures.floor} bumpMap={textures.surfaceGrain} bumpScale={0.018} color="#b6b7ac" roughness={0.88} metalness={0.04} />
       </mesh>
 
       <mesh position={[0, 5.7, 0]} receiveShadow>
@@ -1296,35 +635,35 @@ function GarageShell({ textures }: { textures: GarageTextures }) {
 
       <mesh position={[0, 2.8, -7.1]} receiveShadow>
         <boxGeometry args={[24, 5.6, 0.25]} />
-        <meshStandardMaterial color="#d7d0c5" roughness={0.95} />
+        <meshStandardMaterial color="#b9b8ab" roughness={0.95} />
       </mesh>
 
       <mesh position={[-9.4, 2.8, 0]} receiveShadow>
         <boxGeometry args={[0.25, 5.6, 22]} />
-        <meshStandardMaterial color="#cfc9c0" roughness={0.95} />
+        <meshStandardMaterial color="#a8aca3" roughness={0.95} />
       </mesh>
 
       <mesh position={[9.4, 2.8, 0]} receiveShadow>
         <boxGeometry args={[0.25, 5.6, 22]} />
-        <meshStandardMaterial color="#cbc4ba" roughness={0.95} />
+        <meshStandardMaterial color="#b2b2a6" roughness={0.95} />
       </mesh>
 
       <mesh position={[0, 2.02, -6.972]}>
         <planeGeometry args={[24.1, 0.32]} />
-        <meshStandardMaterial color="#cb9d1f" roughness={0.85} />
+        <meshStandardMaterial color="#c58d47" roughness={0.85} />
       </mesh>
       <mesh position={[-9.272, 2.02, 0]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[22, 0.32]} />
-        <meshStandardMaterial color="#cb9d1f" roughness={0.85} />
+        <meshStandardMaterial color="#c58d47" roughness={0.85} />
       </mesh>
       <mesh position={[9.272, 2.02, 0]} rotation={[0, -Math.PI / 2, 0]}>
         <planeGeometry args={[22, 0.32]} />
-        <meshStandardMaterial color="#cb9d1f" roughness={0.85} />
+        <meshStandardMaterial color="#c58d47" roughness={0.85} />
       </mesh>
 
       <mesh position={[0.12, 4.78, -1.18]} castShadow receiveShadow>
         <boxGeometry args={[19.05, 0.55, 0.75]} />
-        <meshStandardMaterial color="#43281c" roughness={0.82} />
+        <meshStandardMaterial color="#343a32" roughness={0.82} />
       </mesh>
 
       <mesh position={[0.4, 4.52, -3.45]}>
@@ -1348,7 +687,7 @@ function GarageShell({ textures }: { textures: GarageTextures }) {
 
       <mesh position={[-3.35, 0.65, -6.4]} castShadow receiveShadow>
         <boxGeometry args={[11.9, 1.3, 1.05]} />
-        <meshStandardMaterial color="#1d4280" roughness={0.6} />
+        <meshStandardMaterial color="#364a43" roughness={0.6} />
       </mesh>
       <mesh position={[-3.35, 1.34, -6.36]} castShadow receiveShadow>
         <boxGeometry args={[12.1, 0.08, 1.12]} />
@@ -1361,7 +700,7 @@ function GarageShell({ textures }: { textures: GarageTextures }) {
 
       <mesh position={[7.55, 0.8, -4.9]} castShadow receiveShadow>
         <boxGeometry args={[1.55, 1.6, 1.2]} />
-        <meshStandardMaterial color="#214d8e" roughness={0.7} />
+        <meshStandardMaterial color="#364a43" roughness={0.7} />
       </mesh>
       <mesh position={[7.55, 1.68, -4.9]} castShadow receiveShadow>
         <boxGeometry args={[1.64, 0.08, 1.28]} />
@@ -1380,7 +719,7 @@ function GarageShell({ textures }: { textures: GarageTextures }) {
 
       <mesh position={[2.1, 1.02, 8.05]} castShadow receiveShadow>
         <boxGeometry args={[4.9, 0.08, 2.65]} />
-        <meshStandardMaterial color="#f6f5f2" roughness={0.68} />
+        <meshStandardMaterial color="#bcb29d" roughness={0.58} metalness={0.08} />
       </mesh>
       {[
         [-0.05, 0.49, 6.93],
@@ -1518,7 +857,7 @@ function Plate({
 function CoffeeMachine({ highlighted = false }: { highlighted?: boolean }) {
   void highlighted;
   const model = useFittedGLTF(
-    '/models/coffee_machine.glb?v=real-20260501',
+    PORTFOLIO_MODEL_URLS.coffee,
     [1.05, 1.22, 0.92],
     [0, Math.PI / 2, 0],
     { textureAnisotropy: 8 },
@@ -1531,471 +870,42 @@ function CoffeeMachine({ highlighted = false }: { highlighted?: boolean }) {
   );
 }
 
-function Laptop({
-  active,
-  finderVisible,
-  highlighted = false,
-}: {
-  active: boolean;
-  finderVisible: boolean;
-  highlighted?: boolean;
-}) {
-  void highlighted;
-  const model = useFittedGLTF('/models/macbook_air_m4.glb?v=real-20260501', [1.5, 0.95, 1.0], [0, 0, 0], {
-    textureAnisotropy: 8,
-  });
-  const { invalidate } = useThree();
-  const [openFolder, setOpenFolder] = useState<LaptopFolderId | null>(null);
-  const [laptopTextDoc, setLaptopTextDoc] = useState<LaptopTextDocument | null>(null);
-  const [openDemoApp, setOpenDemoApp] = useState<'jimbo-demo' | 'roya-demo' | null>(null);
-  const openFolderRef = useRef<LaptopFolderId | null>(null);
-  const bounceRafRef = useRef<LaptopBounceRafState | null>(null);
-  const bounceInProgressRef = useRef(false);
-  const activeRef = useRef(active);
-  const finderVisibleRef = useRef(finderVisible);
-  const finderLogosRef = useRef<LaptopFinderLogos>({});
-  const [finderLogoEpoch, setFinderLogoEpoch] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    const onAsset = () => {
-      if (!cancelled) {
-        setFinderLogoEpoch((n) => n + 1);
-      }
-    };
-    const j = new Image();
-    j.src = '/jimbo-logo.png';
-    j.onload = () => {
-      finderLogosRef.current = { ...finderLogosRef.current, JimBo: whitenDarkBackgroundInPlace(j) };
-      onAsset();
-    };
-    const r = new Image();
-    r.src = '/roya-link-logo.png';
-    r.onload = () => {
-      finderLogosRef.current = { ...finderLogosRef.current, 'Roya Link': r };
-      onAsset();
-    };
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (document.fonts?.load) {
-        try {
-          await document.fonts.load('600 24px Fredoka');
-          await document.fonts.load('500 24px Ubuntu');
-          await document.fonts.load('600 30px Fredoka');
-          await document.fonts.load('500 30px Ubuntu');
-        } catch {
-          // Best-effort: canvas will still draw with a fallback if load fails
-        }
-      } else {
-        await new Promise((r) => {
-          setTimeout(r, 0);
-        });
-      }
-      if (!cancelled) {
-        setFinderLogoEpoch((n) => n + 1);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const finderTexture = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = LAPTOP_CANVAS_WIDTH;
-    canvas.height = LAPTOP_CANVAS_HEIGHT;
-
-    const context = canvas.getContext('2d');
-
-    if (!context) {
-      throw new Error('Unable to create the laptop Finder texture.');
-    }
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 8;
-
-    return { context, texture };
-  }, []);
-
-  useLayoutEffect(() => {
-    openFolderRef.current = openFolder;
-  }, [openFolder]);
-
-  useLayoutEffect(() => {
-    activeRef.current = active;
-  }, [active]);
-
-  useLayoutEffect(() => {
-    finderVisibleRef.current = finderVisible;
-  }, [finderVisible]);
-
-  const startFinderBounce = (kind: 'open' | 'back', targetFolder?: LaptopFolderId) => {
-    if (bounceInProgressRef.current) {
-      return;
-    }
-    if (kind === 'open' && !targetFolder) {
-      return;
-    }
-    bounceInProgressRef.current = true;
-    const startMs = performance.now();
-    if (kind === 'open' && targetFolder) {
-      bounceRafRef.current = { startMs, kind: 'open', targetFolder };
-    } else {
-      bounceRafRef.current = { startMs, kind: 'back' };
-    }
-    invalidate();
-  };
-
-  const startFileRowBounce = (fileFolder: LaptopFolderId, fileIndex: number) => {
-    if (bounceInProgressRef.current) {
-      return;
-    }
-    bounceInProgressRef.current = true;
-    bounceRafRef.current = {
-      startMs: performance.now(),
-      kind: 'file',
-      openFolder: fileFolder,
-      fileIndex,
-    };
-    invalidate();
-  };
-
-  useFrame(() => {
-    const b = bounceRafRef.current;
-    if (!b) {
-      return;
-    }
-    if (!activeRef.current || !finderVisibleRef.current) {
-      bounceRafRef.current = null;
-      bounceInProgressRef.current = false;
-      return;
-    }
-    const durationMs = FINDER_BOUNCE_DURATION_SEC * 1000;
-    const t = Math.min(1, (performance.now() - b.startMs) / durationMs);
-    const bounceDraw: LaptopFinderBounce | null =
-      b.kind === 'file'
-        ? { kind: 'file', openFolder: b.openFolder, fileIndex: b.fileIndex, t }
-        : b.kind === 'open'
-          ? { kind: 'folder', id: b.targetFolder, t }
-          : { kind: 'back', t };
-    drawLaptopFinderTexture(
-      finderTexture.context,
-      LAPTOP_CANVAS_WIDTH,
-      LAPTOP_CANVAS_HEIGHT,
-      openFolderRef.current,
-      bounceDraw,
-      finderLogosRef.current,
-      null,
-    );
-    finderTexture.texture.needsUpdate = true;
-    if (t < 1) {
-      invalidate();
-      return;
-    }
-    bounceRafRef.current = null;
-    bounceInProgressRef.current = false;
-    if (b.kind === 'file') {
-      const rowFile = laptopFolders[b.openFolder].files[b.fileIndex];
-      if (rowFile.openDocumentText) {
-        setLaptopTextDoc({ fileName: rowFile.name, body: rowFile.openDocumentText });
-      } else if (rowFile.openUrl) {
-        window.open(rowFile.openUrl, '_blank', 'noopener,noreferrer');
-      } else if (rowFile.openDemoApp === 'jimbo-demo' || rowFile.openDemoApp === 'roya-demo') {
-        setLaptopTextDoc(null);
-        setOpenDemoApp(rowFile.openDemoApp);
-      }
-    } else if (b.kind === 'open') {
-      setOpenFolder(b.targetFolder);
-    } else {
-      setOpenFolder(null);
-    }
-    invalidate();
-  });
-
-  useEffect(() => {
-    if (openFolder === null) {
-      setLaptopTextDoc(null);
-    }
-  }, [openFolder]);
-
-  useEffect(() => {
-    if (!active) {
-      bounceRafRef.current = null;
-      bounceInProgressRef.current = false;
-      setLaptopTextDoc(null);
-      setOpenFolder(null);
-      openFolderRef.current = null;
-      setOpenDemoApp(null);
-    }
-  }, [active]);
-
-  useEffect(() => {
-    if (!finderVisible) {
-      setOpenDemoApp(null);
-    }
-  }, [finderVisible]);
-
-  useLayoutEffect(() => {
-    if (!finderVisible) {
-      return;
-    }
-    if (bounceInProgressRef.current) {
-      return;
-    }
-    drawLaptopFinderTexture(
-      finderTexture.context,
-      LAPTOP_CANVAS_WIDTH,
-      LAPTOP_CANVAS_HEIGHT,
-      openFolder,
-      null,
-      finderLogosRef.current,
-      laptopTextDoc,
-    );
-    finderTexture.texture.needsUpdate = true;
-    invalidate();
-  }, [finderTexture, finderVisible, invalidate, openFolder, finderLogoEpoch, laptopTextDoc]);
-
-  useEffect(() => {
-    return () => {
-      bounceRafRef.current = null;
-      finderTexture.texture.dispose();
-    };
-  }, [finderTexture]);
-
-  const closeTextDocument = useCallback(() => {
-    setLaptopTextDoc(null);
-    invalidate();
-  }, [invalidate]);
-
-  const textDocumentRootRef = useRef<Root | null>(null);
-  const textDocumentHostRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!finderVisible || !laptopTextDoc || !openFolder) {
-      if (textDocumentRootRef.current) {
-        textDocumentRootRef.current.unmount();
-        textDocumentRootRef.current = null;
-      }
-      if (textDocumentHostRef.current) {
-        textDocumentHostRef.current.remove();
-        textDocumentHostRef.current = null;
-      }
-      return;
-    }
-    const host = document.createElement('div');
-    document.body.appendChild(host);
-    textDocumentHostRef.current = host;
-    const root = createRoot(host);
-    textDocumentRootRef.current = root;
-    root.render(
-      <LaptopTextDocumentPage
-        doc={laptopTextDoc}
-        folderName={openFolder}
-        onClose={closeTextDocument}
-      />,
-    );
-    return () => {
-      root.unmount();
-      host.remove();
-      textDocumentRootRef.current = null;
-      textDocumentHostRef.current = null;
-    };
-  }, [closeTextDocument, finderVisible, laptopTextDoc, openFolder]);
-
-  const demoAppRootRef = useRef<Root | null>(null);
-  const demoAppHostRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (openDemoApp !== 'jimbo-demo' && openDemoApp !== 'roya-demo') {
-      if (demoAppRootRef.current) {
-        demoAppRootRef.current.unmount();
-        demoAppRootRef.current = null;
-      }
-      if (demoAppHostRef.current) {
-        demoAppHostRef.current.remove();
-        demoAppHostRef.current = null;
-      }
-      return;
-    }
-    const host = document.createElement('div');
-    document.body.appendChild(host);
-    demoAppHostRef.current = host;
-    const root = createRoot(host);
-    demoAppRootRef.current = root;
-    if (openDemoApp === 'jimbo-demo') {
-      root.render(<JimBoDemoApp onClose={() => setOpenDemoApp(null)} />);
-    } else {
-      root.render(<RoyaLinkDemoApp onClose={() => setOpenDemoApp(null)} />);
-    }
-    return () => {
-      root.unmount();
-      host.remove();
-      demoAppRootRef.current = null;
-      demoAppHostRef.current = null;
-    };
-  }, [openDemoApp]);
-
-  const sidebarBackPlane = finderVisible ? screenRectToPlane(laptopSidebarBackRect) : null;
-  const sidebarNavPlanes = finderVisible
-    ? (() => {
-        const nav = getLaptopSidebarNavRects();
-        return {
-          recents: screenRectToPlane(nav.recents),
-          jimbo: screenRectToPlane(nav.jimbo),
-          roya: screenRectToPlane(nav.roya),
-        };
-      })()
-    : null;
-
-  return (
-    <group>
-      <group position={model.position} scale={model.scale}>
-        <primitive object={model.object} />
-        {finderVisible ? (
-          <mesh position={[LAPTOP_SCREEN_CENTER_X, LAPTOP_SCREEN_CENTER_Y, LAPTOP_SCREEN_CENTER_Z]}>
-            <planeGeometry args={[LAPTOP_SCREEN_WIDTH, LAPTOP_SCREEN_HEIGHT]} />
-            <meshBasicMaterial
-              map={finderTexture.texture}
-              toneMapped={false}
-              transparent
-              alphaTest={0.02}
-              depthWrite={false}
-              polygonOffset
-              polygonOffsetFactor={-2}
-              polygonOffsetUnits={-2}
-            />
-          </mesh>
-        ) : null}
-        {finderVisible && !openFolder
-          ? (Object.entries(laptopFolderRects) as [LaptopFolderId, ScreenRect][]).map(([folderId, rect]) => {
-              const hotspot = screenRectToPlane(rect);
-
-              return (
-                <mesh
-                  key={folderId}
-                  position={hotspot.position}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    startFinderBounce('open', folderId);
-                  }}
-                >
-                  <planeGeometry args={hotspot.size} />
-                  <meshBasicMaterial transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
-                </mesh>
-              );
-            })
-          : null}
-        {sidebarBackPlane ? (
-          <mesh
-            position={sidebarBackPlane.position}
-            onClick={(event) => {
-              event.stopPropagation();
-              if (laptopTextDoc) {
-                setLaptopTextDoc(null);
-              } else if (openFolder) {
-                startFinderBounce('back');
-              }
-            }}
-          >
-            <planeGeometry args={sidebarBackPlane.size} />
-            <meshBasicMaterial transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
-          </mesh>
-        ) : null}
-        {sidebarNavPlanes ? (
-          <>
-            <mesh
-              position={sidebarNavPlanes.recents.position}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (openFolder) {
-                  setLaptopTextDoc(null);
-                  startFinderBounce('back');
-                }
-              }}
-            >
-              <planeGeometry args={sidebarNavPlanes.recents.size} />
-              <meshBasicMaterial transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
-            </mesh>
-            <mesh
-              position={sidebarNavPlanes.jimbo.position}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (openFolder !== 'JimBo') {
-                  setLaptopTextDoc(null);
-                  setOpenDemoApp(null);
-                  startFinderBounce('open', 'JimBo');
-                }
-              }}
-            >
-              <planeGeometry args={sidebarNavPlanes.jimbo.size} />
-              <meshBasicMaterial transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
-            </mesh>
-            <mesh
-              position={sidebarNavPlanes.roya.position}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (openFolder !== 'Roya Link') {
-                  setLaptopTextDoc(null);
-                  setOpenDemoApp(null);
-                  startFinderBounce('open', 'Roya Link');
-                }
-              }}
-            >
-              <planeGeometry args={sidebarNavPlanes.roya.size} />
-              <meshBasicMaterial transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
-            </mesh>
-          </>
-        ) : null}
-        {finderVisible && openFolder && !laptopTextDoc
-          ? laptopFolders[openFolder].files.map((file, index) => {
-              if (!file.openUrl && !file.openDocumentText && !file.openDemoApp) {
-                return null;
-              }
-              const hot = screenRectToPlane(getLaptopFileRowRect(openFolder, index));
-              return (
-                <mesh
-                  key={`laptop-file-${openFolder}-${String(index)}-${file.name}`}
-                  position={hot.position}
-                  renderOrder={2}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    startFileRowBounce(openFolder, index);
-                  }}
-                >
-                  <planeGeometry args={hot.size} />
-                  <meshBasicMaterial
-                    transparent
-                    opacity={0}
-                    depthWrite={false}
-                    side={THREE.DoubleSide}
-                    polygonOffset
-                    polygonOffsetFactor={-3}
-                    polygonOffsetUnits={-3}
-                  />
-                </mesh>
-              );
-            })
-          : null}
-      </group>
-    </group>
-  );
+function Laptop({ finderVisible, guided }: { active: boolean; finderVisible: boolean; guided: boolean; highlighted?: boolean }) {
+  const model = useFittedGLTF(PORTFOLIO_MODEL_URLS.macbook, [1.5, 0.95, 1.0], [0, 0, 0], { textureAnisotropy: 8 });
+  const { size } = useThree();
+  return <group position={model.position} scale={model.scale}>
+    <primitive object={model.object} />
+    <Html center position={[0, 0.101, -0.1058]} distanceFactor={model.scale * 0.28 * size.height / 720} zIndexRange={[12, 11]} pointerEvents={finderVisible ? 'auto' : 'none'} style={{ width: 720, height: 450, display: finderVisible ? 'block' : 'none' }}>
+      <ProjectExplorer guided={guided} />
+    </Html>
+  </group>;
 }
 
 function ArcReactor() {
-  const model = useFittedGLTF('/models/arc_reactor.glb?v=real-20260501', [0.72, 0.28, 0.72], [-Math.PI / 2, 0, 0], {
+  const model = useFittedGLTF(PORTFOLIO_MODEL_URLS.arcReactor, [0.95, 0.37, 0.95], [-Math.PI / 2, 0, 0], {
     castShadow: true,
     textureAnisotropy: 8,
   });
+  const placement = useMemo(() => {
+    const turnY = new THREE.Group();
+    turnY.rotation.y = Math.PI * 1.5;
+    const turnZ = new THREE.Group();
+    turnZ.rotation.z = Math.PI * 1.5;
+    const fitted = new THREE.Group();
+    fitted.position.set(...model.position);
+    fitted.scale.setScalar(model.scale);
+    const shape = model.object.clone(true);
+    // The rendered primitive may already carry its fitted transform after a refresh.
+    shape.position.set(0, 0, 0); shape.scale.setScalar(1); shape.rotation.set(-Math.PI / 2, 0, 0);
+    fitted.add(shape);
+    turnZ.add(fitted); turnY.add(turnZ); turnY.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(turnY, true);
+    return { bottomOffset: -bounds.min.y, centerY: (bounds.max.y - bounds.min.y) / 2 };
+  }, [model]);
+  useLayoutEffect(() => { PROJECTS_PIECE_LOCAL_REST.arc.y = 0.04 + placement.centerY; }, [placement]);
 
   return (
-    <group>
+    <group position={[0, placement.bottomOffset, 0]}>
       <group rotation={[0, Math.PI + Math.PI / 2, 0]}>
         <group rotation={[0, 0, Math.PI + Math.PI / 2]}>
           <primitive object={model.object} position={model.position} scale={model.scale} />
@@ -2006,406 +916,23 @@ function ArcReactor() {
   );
 }
 
-function FusionLamp() {
-  const model = useFittedGLTF('/models/generator.glb?v=real-20260501', [0.42, 0.36, 0.42], [0, 0.24, 0], {
-    castShadow: true,
-    textureAnisotropy: 8,
-  });
-
-  return (
-    <group>
-      <primitive object={model.object} position={model.position} scale={model.scale} />
-      <pointLight position={[0, 0.18, 0]} intensity={0.85} distance={2.1} color="#ffb96e" />
-    </group>
-  );
-}
-
-function ProjectInteriorModel({
-  active,
-  focused,
-  hintFlash = false,
-  hitSpherePos,
-  hitSphereR,
-  piecePivot,
-  onPick,
-  onProjectPieceHover,
-  pieceId,
-  children,
-}: {
-  active: boolean;
-  focused: boolean;
-  hintFlash?: boolean;
-  hitSpherePos: Triplet;
-  hitSphereR: number;
-  /** Local origin of the prop mesh in the box. */
-  piecePivot: Triplet;
-  onPick: () => void;
-  onProjectPieceHover: (id: 'arc' | 'fusion' | null) => void;
-  pieceId: 'arc' | 'fusion';
-  children: ReactNode;
-}) {
-  const { gl, invalidate, camera } = useThree();
-  const [hovered, setHovered] = useState(false);
-  const liftRef = useRef<THREE.Group>(null);
-  const liftY = useRef(0);
-  const spinWhenFocused = pieceId === 'fusion';
-  const spinRef = useRef<THREE.Group>(null);
-  const spinAngle = useRef(0);
-  const focusSpot0Ref = useRef<THREE.SpotLight>(null);
-  const focusSpot1Ref = useRef<THREE.SpotLight>(null);
-  const focusSpot2Ref = useRef<THREE.SpotLight>(null);
-  const focusSpotTargetRef = useRef<THREE.Object3D>(null);
-
-  useLayoutEffect(() => {
-    const tgt = focusSpotTargetRef.current;
-    if (!focused || !tgt) {
-      return;
-    }
-    for (const ref of [focusSpot0Ref, focusSpot1Ref, focusSpot2Ref]) {
-      const spot = ref.current;
-      if (spot) {
-        spot.target = tgt;
-      }
-    }
-    tgt.updateMatrixWorld();
-  }, [focused]);
-
-  useFrame((_, delta) => {
-    const lift = liftRef.current;
-    if (!lift || !active) {
-      return;
-    }
-    const liftTarget = focused ? 0.92 : 0;
-    liftY.current = THREE.MathUtils.lerp(liftY.current, liftTarget, 1 - Math.exp(-delta * 5.2));
-    lift.position.y = liftY.current;
-    projectsPieceLiftLocalY[pieceId] = liftY.current;
-
-    const floatBlend = focused ? THREE.MathUtils.smoothstep(liftY.current, 0.12, 0.72) : 0;
-    const liftMoving = Math.abs(liftY.current - liftTarget) > 0.004;
-    const lightRamping = focused && floatBlend > 0.02 && floatBlend < 0.998;
-    if (liftMoving || lightRamping) {
-      invalidate();
-    }
-
-    if (spinWhenFocused) {
-      const spin = spinRef.current;
-      if (spin) {
-        if (focused) {
-          spinAngle.current += delta * 0.42;
-        } else {
-          spinAngle.current = THREE.MathUtils.lerp(spinAngle.current, 0, 1 - Math.exp(-delta * 5.5));
-        }
-        spin.rotation.y = spinAngle.current;
-        if (focused || Math.abs(spinAngle.current) > 0.004) {
-          invalidate();
-        }
-      }
-    }
-
-    if (focused && floatBlend > 0.02 && focusSpotTargetRef.current) {
-      focusSpotTargetRef.current.getWorldPosition(projFloatItemW);
-      camera.getWorldPosition(projViewLightCam);
-
-      projFloatE1.subVectors(projViewLightCam, projFloatItemW);
-      projFloatE1.y = 0;
-      if (projFloatE1.lengthSq() < 1e-6) {
-        projFloatE1.set(0, 0, 1);
-      } else {
-        projFloatE1.normalize();
-      }
-      projFloatE2.crossVectors(worldUp, projFloatE1).normalize();
-
-      const height = 0.58 + 0.22 * floatBlend;
-      const radius = 0.42;
-
-      const spots = [focusSpot0Ref.current, focusSpot1Ref.current, focusSpot2Ref.current];
-      const baseIntensities = [26, 22, 24];
-      const colors = ['#fff4e8', '#eef6ff', '#fffef5'];
-
-      for (let k = 0; k < 3; k++) {
-        const spot = spots[k];
-        if (!spot) {
-          continue;
-        }
-        const ang = (k / 3) * Math.PI * 2;
-        projFloatLightWorld
-          .copy(projFloatItemW)
-          .addScaledVector(worldUp, height)
-          .addScaledVector(projFloatE1, Math.cos(ang) * radius)
-          .addScaledVector(projFloatE2, Math.sin(ang) * radius);
-
-        lift.worldToLocal(spot.position.copy(projFloatLightWorld));
-        spot.intensity = baseIntensities[k] * floatBlend;
-        spot.color.set(colors[k]);
-      }
-
-      focusSpotTargetRef.current.updateMatrixWorld();
-    } else if (focused) {
-      for (const ref of [focusSpot0Ref, focusSpot1Ref, focusSpot2Ref]) {
-        const spot = ref.current;
-        if (spot) {
-          spot.intensity = 0;
-          spot.position.set(0, 0.01, 0);
-        }
-      }
-    }
-  });
-
-  useEffect(() => {
-    if (!active) {
-      liftY.current = 0;
-      spinAngle.current = 0;
-      projectsPieceLiftLocalY[pieceId] = 0;
-    }
-  }, [active, pieceId]);
-
-  useEffect(() => {
-    return () => {
-      gl.domElement.style.cursor = 'auto';
-    };
-  }, [gl]);
-
-  useEffect(() => {
-    if (!active) {
-      onProjectPieceHover(null);
-      setHovered(false);
-      gl.domElement.style.cursor = 'auto';
-    }
-  }, [active, gl, onProjectPieceHover]);
-
-  const setPointer = useCallback(
-    (v: boolean) => {
-      gl.domElement.style.cursor = v && active ? 'pointer' : 'auto';
-    },
-    [active, gl],
-  );
-
-  if (!active) {
-    return <group position={piecePivot}>{children}</group>;
-  }
-
-  const outlineEnabled = hovered || focused || hintFlash;
-
-  return (
-    <group ref={liftRef}>
-      <mesh
-        position={hitSpherePos}
-        onClick={(e) => {
-          e.stopPropagation();
-          onPick();
-        }}
-        onPointerOver={(e) => {
-          e.stopPropagation();
-          setHovered(true);
-          onProjectPieceHover(pieceId);
-          setPointer(true);
-          invalidate();
-        }}
-        onPointerOut={(e) => {
-          e.stopPropagation();
-          setHovered(false);
-          onProjectPieceHover(null);
-          setPointer(false);
-          invalidate();
-        }}
-      >
-        <sphereGeometry args={[hitSphereR, 16, 16]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
-      {focused ? (
-        <>
-          <spotLight
-            ref={focusSpot0Ref}
-            position={[0, 0, 0]}
-            angle={0.52}
-            penumbra={0.82}
-            intensity={0}
-            distance={9}
-            decay={1.85}
-            color="#fff4e8"
-            castShadow={false}
-          />
-          <spotLight
-            ref={focusSpot1Ref}
-            position={[0, 0, 0]}
-            angle={0.5}
-            penumbra={0.85}
-            intensity={0}
-            distance={9}
-            decay={1.85}
-            color="#eef6ff"
-            castShadow={false}
-          />
-          <spotLight
-            ref={focusSpot2Ref}
-            position={[0, 0, 0]}
-            angle={0.52}
-            penumbra={0.82}
-            intensity={0}
-            distance={9}
-            decay={1.85}
-            color="#fffef5"
-            castShadow={false}
-          />
-        </>
-      ) : null}
-      <group position={piecePivot}>
-        {focused ? <object3D ref={focusSpotTargetRef} position={[0, 0.14, 0]} /> : null}
-        {spinWhenFocused ? (
-          <group ref={spinRef}>
-            <Select enabled={outlineEnabled}>{children}</Select>
-          </group>
-        ) : (
-          <Select enabled={outlineEnabled}>{children}</Select>
-        )}
-      </group>
-    </group>
-  );
-}
-
-function ProjectBox({
-  textures,
-  active,
-  highlighted = false,
-  projectsModelFocus,
-  hintFlash = false,
-  onProjectsModelSelect,
-  onProjectPieceHover,
-}: {
-  textures: GarageTextures;
-  active: boolean;
-  highlighted?: boolean;
-  projectsModelFocus: 'arc' | 'fusion' | null;
-  hintFlash?: boolean;
-  onProjectsModelSelect: (id: 'arc' | 'fusion' | null) => void;
-  onProjectPieceHover: (id: 'arc' | 'fusion' | null) => void;
-}) {
+function DeskReactor({ active, reducedMotion, onPick }: { active: boolean; reducedMotion: boolean; onPick: () => void }) {
+  const lift = useRef<THREE.Group>(null);
   const { invalidate } = useThree();
-  const frontFlap = useRef<THREE.Group | null>(null);
-  const backFlap = useRef<THREE.Group | null>(null);
-  const leftFlap = useRef<THREE.Group | null>(null);
-  const rightFlap = useRef<THREE.Group | null>(null);
-  const openness = useRef(0.04);
-
   useFrame((_, delta) => {
-    const targetOpenness = active ? 1 : 0.04;
-    openness.current = THREE.MathUtils.lerp(openness.current, targetOpenness, 1 - Math.exp(-delta * 5));
-
-    const lidAngle = openness.current * 1.18;
-
-    if (frontFlap.current) {
-      frontFlap.current.rotation.x = -lidAngle;
-    }
-
-    if (backFlap.current) {
-      backFlap.current.rotation.x = lidAngle;
-    }
-
-    if (leftFlap.current) {
-      leftFlap.current.rotation.z = lidAngle;
-    }
-
-    if (rightFlap.current) {
-      rightFlap.current.rotation.z = -lidAngle;
-    }
-
-    if (Math.abs(openness.current - targetOpenness) > 0.002) {
-      invalidate();
-    }
+    if (!lift.current) return;
+    const target = active ? 0.35 : 0;
+    const current = projectsPieceLiftLocalY.arc;
+    const next = reducedMotion || Math.abs(current - target) < 0.001 ? target : THREE.MathUtils.damp(current, target, 5, delta);
+    projectsPieceLiftLocalY.arc = next;
+    lift.current.position.y = 0.04 + next;
+    if (next !== target) invalidate();
   });
-
-  return (
-    <group>
-      {highlighted ? (
-        <mesh position={[0, 0.56, 0]} scale={[1.08, 1.08, 1.08]} renderOrder={45}>
-          <boxGeometry args={[1.58, 1.1, 1.12]} />
-          <meshBasicMaterial
-            color={HOVER_OUTLINE_COLOR}
-            side={THREE.BackSide}
-            transparent
-            opacity={0.96}
-            depthWrite={false}
-            toneMapped={false}
-          />
-        </mesh>
-      ) : null}
-      <mesh position={[0, 0.03, 0]} castShadow receiveShadow>
-        <boxGeometry args={[1.58, 0.06, 1.12]} />
-        <meshStandardMaterial color="#9f7247" roughness={0.96} />
-      </mesh>
-      <mesh position={[0, 0.53, 0.56]} castShadow receiveShadow>
-        <boxGeometry args={[1.58, 1.02, 0.06]} />
-        <meshStandardMaterial color="#b78955" roughness={0.96} />
-      </mesh>
-      <mesh position={[0, 0.53, -0.56]} castShadow receiveShadow>
-        <boxGeometry args={[1.58, 1.02, 0.06]} />
-        <meshStandardMaterial color="#b18252" roughness={0.96} />
-      </mesh>
-      <mesh position={[0.79, 0.53, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.06, 1.02, 1.12]} />
-        <meshStandardMaterial color="#b18456" roughness={0.96} />
-      </mesh>
-      <mesh position={[-0.79, 0.53, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.06, 1.02, 1.12]} />
-        <meshStandardMaterial color="#b18456" roughness={0.96} />
-      </mesh>
-      <mesh position={[0, 0.53, 0.592]}>
-        <planeGeometry args={[1.46, 0.86]} />
-        <meshStandardMaterial map={textures.cardboardFront} />
-      </mesh>
-
-      <group ref={frontFlap} position={[0, 1.06, 0.56]}>
-        <mesh position={[0, 0, -0.27]} castShadow receiveShadow>
-          <boxGeometry args={[1.54, 0.04, 0.54]} />
-          <meshStandardMaterial color="#ba8d58" roughness={0.98} />
-        </mesh>
-      </group>
-      <group ref={backFlap} position={[0, 1.06, -0.56]}>
-        <mesh position={[0, 0, 0.27]} castShadow receiveShadow>
-          <boxGeometry args={[1.54, 0.04, 0.54]} />
-          <meshStandardMaterial color="#b58856" roughness={0.98} />
-        </mesh>
-      </group>
-      <group ref={leftFlap} position={[-0.79, 1.06, 0]}>
-        <mesh position={[0.27, 0, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.54, 0.04, 1.1]} />
-          <meshStandardMaterial color="#b98b59" roughness={0.98} />
-        </mesh>
-      </group>
-      <group ref={rightFlap} position={[0.79, 1.06, 0]}>
-        <mesh position={[-0.27, 0, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.54, 0.04, 1.1]} />
-          <meshStandardMaterial color="#b98b59" roughness={0.98} />
-        </mesh>
-      </group>
-      <ProjectInteriorModel
-        active={active}
-        focused={projectsModelFocus === 'arc'}
-        hintFlash={hintFlash}
-        hitSpherePos={[-0.36, 0.36, 0]}
-        hitSphereR={0.34}
-        piecePivot={[-0.36, 0.28, 0]}
-        pieceId="arc"
-        onProjectPieceHover={onProjectPieceHover}
-        onPick={() => onProjectsModelSelect('arc')}
-      >
-        <ArcReactor />
-      </ProjectInteriorModel>
-      <ProjectInteriorModel
-        active={active}
-        focused={projectsModelFocus === 'fusion'}
-        hintFlash={hintFlash}
-        hitSpherePos={[0.28, 0.34, 0.02]}
-        hitSphereR={0.3}
-        piecePivot={[0.28, 0.24, 0.02]}
-        pieceId="fusion"
-        onProjectPieceHover={onProjectPieceHover}
-        onPick={() => onProjectsModelSelect('fusion')}
-      >
-        <FusionLamp />
-      </ProjectInteriorModel>
-    </group>
-  );
+  useEffect(() => { invalidate(); }, [active, invalidate]);
+  useEffect(() => () => { projectsPieceLiftLocalY.arc = 0; }, []);
+  return <group ref={lift} name="tour-object-arc" position={[-0.36, 0.04, 0]} onClick={(event) => { event.stopPropagation(); onPick(); }}>
+    <Select enabled={active}><Suspense fallback={null}><ArcReactor /></Suspense></Select>
+  </group>;
 }
 
 const hslTmp = { h: 0, s: 0, l: 0 };
@@ -2645,7 +1172,7 @@ function blackenCrvPlateLettersOnBodyDark(root: THREE.Object3D) {
 
 function CRV({ highlighted = false }: { highlighted?: boolean }) {
   void highlighted;
-  const model = useFittedGLTF('/models/honda_cr-v.glb?v=real-20260501', [8.4, 3.1, 3.95], [0, Math.PI / 2, 0], {
+  const model = useFittedGLTF(PORTFOLIO_MODEL_URLS.crv, [8.4, 3.1, 3.95], [0, Math.PI / 2, 0], {
     castShadow: true,
     textureAnisotropy: 8,
   });
@@ -2664,14 +1191,6 @@ function CRV({ highlighted = false }: { highlighted?: boolean }) {
   );
 }
 
-if (typeof window !== 'undefined' && isDesktopEnvironment()) {
-  useGLTF.preload(PORTFOLIO_MODEL_URLS.arcReactor);
-  useGLTF.preload(PORTFOLIO_MODEL_URLS.coffee);
-  useGLTF.preload(PORTFOLIO_MODEL_URLS.macbook);
-  useGLTF.preload(PORTFOLIO_MODEL_URLS.generator);
-  scheduleCrVModelPreload((url) => useGLTF.preload(url));
-}
-
 export function GarageScene({
   activeId,
   cameraDebugEnabled,
@@ -2683,20 +1202,28 @@ export function GarageScene({
   onProjectsModelSelect,
   hintOutlineUntilMs,
   soloId = null,
+  cameraControlled = false,
+  loadedItems,
+  screenExplorer = true,
+  reducedMotion = false,
 }: GarageSceneProps) {
-  const { gl, invalidate } = useThree();
+  const { gl, invalidate, size } = useThree();
   const textures = useGarageTextures();
   const [viewSettled, setViewSettled] = useState(false);
-  const [projectsPieceHover, setProjectsPieceHover] = useState<'arc' | 'fusion' | null>(null);
+  const [shadowEpoch, setShadowEpoch] = useState(0);
+  useEffect(() => {
+    const refresh = () => setShadowEpoch((value) => value + 1);
+    window.addEventListener('portfolio:model-ready', refresh);
+    return () => window.removeEventListener('portfolio:model-ready', refresh);
+  }, []);
   const solo = soloId != null;
-  const includeItem = (id: ItemId) => soloId == null || soloId === id;
+  const includeItem = (id: ItemId) => (soloId == null || soloId === id) && (!loadedItems || !['crv', 'laptop', 'projects', 'coffee'].includes(id) || loadedItems.includes(id) || activeId === id);
   const posterTextures = useMemo(() => {
     const loader = new THREE.TextureLoader();
     const loadPoster = (path: string) => {
       const texture = loader.load(path);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = 8;
-      texture.needsUpdate = true;
       return texture;
     };
 
@@ -2705,7 +1232,7 @@ export function GarageScene({
       stLawrence: soloId == null || soloId === 'stlawrence' ? loadPoster('/posters/st-lawrence.png') : null,
     };
   }, [soloId]);
-  const interactionLocked = cameraDebugEnabled;
+  const interactionLocked = cameraDebugEnabled || cameraControlled;
   const canHoverItem = (id: ItemId) => !interactionLocked && activeId !== id;
   const carHoverSuppressed = activeId === 'laptop';
   const hintFlashActive = hintOutlineUntilMs !== null && Date.now() < hintOutlineUntilMs;
@@ -2720,7 +1247,7 @@ export function GarageScene({
   };
   const projectsInteriorOutlineActive =
     activeId === 'projects' &&
-    (projectsModelFocus !== null || projectsPieceHover !== null || hintFlashActive);
+    (projectsModelFocus !== null || hintFlashActive);
   const modelOutlineActive =
     hintFlashActive ||
     (hoveredId !== null && MODEL_OUTLINE_IDS.includes(hoveredId) && canOutlineItem(hoveredId)) ||
@@ -2728,7 +1255,7 @@ export function GarageScene({
 
   useEffect(() => {
     gl.toneMapping = THREE.ACESFilmicToneMapping;
-    gl.toneMappingExposure = 1.45;
+    gl.toneMappingExposure = 1.10;
     invalidate();
 
     return () => {
@@ -2774,11 +1301,6 @@ export function GarageScene({
     setViewSettled(false);
   }, [activeId, projectsModelFocus]);
 
-  useEffect(() => {
-    if (activeId !== 'projects') {
-      setProjectsPieceHover(null);
-    }
-  }, [activeId]);
 
   useEffect(() => {
     if ((interactionLocked || hoveredId === activeId) && hoveredId !== null) {
@@ -2810,23 +1332,25 @@ export function GarageScene({
         near={0.1}
         far={solo ? 80 : 60}
       />
-      <CameraRig
+      {!cameraControlled ? <CameraRig
         activeId={activeId}
         projectsModelFocus={projectsModelFocus}
         cameraDebugEnabled={cameraDebugEnabled}
         onCameraPoseChange={onCameraPoseChange}
         onViewSettledChange={setViewSettled}
-        zoomOut={solo ? 2 : 1}
-      />
+        zoomOut={solo ? (activeId === 'laptop' ? Math.max(1.55, 1.25 / (size.width / size.height)) : 2) : 1}
+        reducedMotion={reducedMotion}
+      /> : null}
+      <WorkshopEnvironment />
 
-      <color attach="background" args={['#120d0a']} />
-      <fog attach="fog" args={solo ? ['#120d0a', 28, 52] : ['#120d0a', 18, 33]} />
+      <color attach="background" args={['#171a18']} />
+      <fog attach="fog" args={solo ? ['#171a18', 28, 52] : ['#171a18', 27, 48]} />
 
-      <ambientLight intensity={0.82} color="#f6e9d8" />
-      <hemisphereLight intensity={0.68} color="#d6e4ff" groundColor="#31231c" />
+      <ambientLight intensity={0.32} color="#fff2d9" />
+      <hemisphereLight intensity={0.48} color="#d9e9ef" groundColor="#302a20" />
       <directionalLight
         position={[7.5, 8.5, 5.5]}
-        intensity={1.32}
+        intensity={1.7}
         color="#ffe1bb"
         castShadow
         shadow-mapSize-width={1536}
@@ -2862,7 +1386,7 @@ export function GarageScene({
 
       {(() => {
         const garageObjects = (
-          <Suspense fallback={null}>
+          <>
             {includeItem('juggernog') && posterTextures.juggernog ? (
               <InteractiveGroup
                 id="juggernog"
@@ -2917,10 +1441,10 @@ export function GarageScene({
                 rotation={[0, -Math.PI / 2, 0]}
               >
                 {solo ? (
-                  <CoffeeMachine />
+                  <Suspense fallback={null}><CoffeeMachine /></Suspense>
                 ) : (
                   <Select enabled={canOutlineItem('coffee')}>
-                    <CoffeeMachine highlighted={canOutlineItem('coffee')} />
+                    <Suspense fallback={null}><CoffeeMachine highlighted={canOutlineItem('coffee')} /></Suspense>
                   </Select>
                 )}
               </InteractiveGroup>
@@ -2929,6 +1453,7 @@ export function GarageScene({
             {includeItem('crv') ? (
               <InteractiveGroup
                 id="crv"
+                visible={!loadedItems || activeId === 'crv'}
                 hoveredId={hoveredId}
                 onHoverChange={onHoverChange}
                 onSelect={onSelect}
@@ -2938,10 +1463,10 @@ export function GarageScene({
                 rotation={[0, Math.PI + 0.18, 0]}
               >
                 {solo ? (
-                  <CRV />
+                  <Suspense fallback={null}><CRV /></Suspense>
                 ) : (
                   <Select enabled={canOutlineItem('crv')}>
-                    <CRV highlighted={canOutlineItem('crv')} />
+                    <Suspense fallback={null}><CRV highlighted={canOutlineItem('crv')} /></Suspense>
                   </Select>
                 )}
               </InteractiveGroup>
@@ -2958,17 +1483,19 @@ export function GarageScene({
                 rotation={[0, 0.04, 0]}
               >
                 {solo ? (
-                  <Laptop
+                  <Suspense fallback={null}><Laptop
                     active={activeId === 'laptop'}
-                    finderVisible={activeId === 'laptop' && viewSettled}
-                  />
+                    guided={cameraControlled}
+                    finderVisible={activeId === 'laptop' && screenExplorer && (cameraControlled || viewSettled)}
+                  /></Suspense>
                 ) : (
                   <Select enabled={canOutlineItem('laptop')}>
-                    <Laptop
+                    <Suspense fallback={null}><Laptop
                       active={activeId === 'laptop'}
-                      finderVisible={activeId === 'laptop' && viewSettled}
+                    guided={cameraControlled}
+                      finderVisible={activeId === 'laptop' && screenExplorer && (cameraControlled || viewSettled)}
                       highlighted={canOutlineItem('laptop')}
-                    />
+                    /></Suspense>
                   </Select>
                 )}
               </InteractiveGroup>
@@ -2984,15 +1511,7 @@ export function GarageScene({
                 position={[3.15, 1.06, 7.78]}
                 rotation={[0, -0.08, 0]}
               >
-                <ProjectBox
-                  textures={textures}
-                  active={activeId === 'projects'}
-                  highlighted={canOutlineItem('projects')}
-                  projectsModelFocus={projectsModelFocus}
-                  hintFlash={hintFlashActive && activeId === 'projects'}
-                  onProjectsModelSelect={onProjectsModelSelect}
-                  onProjectPieceHover={setProjectsPieceHover}
-                />
+                <DeskReactor active={activeId === 'projects'} reducedMotion={reducedMotion} onPick={() => { onSelect('projects'); onProjectsModelSelect('arc'); }} />
               </InteractiveGroup>
             ) : null}
 
@@ -3049,11 +1568,11 @@ export function GarageScene({
                 />
               </InteractiveGroup>
             ) : null}
-          </Suspense>
+          </>
         );
 
-        if (solo) {
-          return garageObjects;
+        if (solo || cameraControlled) {
+          return <>{garageObjects}{!solo ? <ContactShadows key={`${shadowEpoch}-${activeId}`} position={[1.35, 0.025, 0]} opacity={0.52} scale={20} blur={2} far={6} resolution={512} frames={1} /> : null}</>;
         }
 
         return (
@@ -3073,6 +1592,7 @@ export function GarageScene({
               </EffectComposer>
             </Selection>
             <ContactShadows
+              key={`${shadowEpoch}-${activeId}`}
               position={[2.8, 0.02, 1.0]}
               opacity={0.56}
               scale={20}

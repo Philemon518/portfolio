@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Jim3ExerciseScreen, type Jim3ExerciseDef } from './Jim3ExerciseScreen';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 const MAX_WORDS_GOAL = 50;
 
@@ -14,7 +15,7 @@ const SEEDED_AI_ANALYSIS =
   'Your goal of shooting consistently like Steph Curry requires a high level of fitness, focusing on both strength and endurance for your arms and legs. This indicates a need for a comprehensive and intense training program that includes power and endurance exercises, which are characteristic of advanced fitness levels. The dedication to achieving such a specific and demanding skill suggests a commitment to a rigorous workout routine.';
 
 const BUDGET_BACKEND_NOTICE =
-  'Error: Due to the creator being a broke college student, no AI backend server is available. Budget is used in the actual app.';
+  'This portfolio demo uses a sample fitness goal. Select the premade goal to explore the complete flow; custom AI plans are available in the full app.';
 
 type MockScorePayload = {
   score: number;
@@ -34,6 +35,7 @@ type Phase = 'planForm' | 'analyzing' | 'analysis' | 'exercise';
 
 type Props = {
   onClose: () => void;
+  embedded?: boolean;
 };
 
 function wordCount(s: string): number {
@@ -45,7 +47,7 @@ function wordCount(s: string): number {
 }
 
 function scrollBodyToBottom(el: HTMLDivElement | null) {
-  if (!el) {
+  if (!el || el.closest('.project-demo--embedded')) {
     return;
   }
   requestAnimationFrame(() => {
@@ -60,7 +62,8 @@ const defaultMock: MockScorePayload = {
   plan_variables: { D: 1, W: 1, R: 0, n: 3, r_s: 1.5, r_w: 3.0 },
 };
 
-export function JimBoDemoApp({ onClose }: Props) {
+export function JimBoDemoApp({ onClose, embedded = false }: Props) {
+  const dialogRef = useDialogFocus(!embedded);
   const [phase, setPhase] = useState<Phase>('planForm');
   /** Validation, clipboard, and load issues — shown at the top of the form body. */
   const [topError, setTopError] = useState<string | null>(null);
@@ -112,7 +115,7 @@ export function JimBoDemoApp({ onClose }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) {
+      if (embedded || e.key !== 'Escape' || e.defaultPrevented) {
         return;
       }
       e.preventDefault();
@@ -125,7 +128,7 @@ export function JimBoDemoApp({ onClose }: Props) {
       document.removeEventListener('keydown', onKey, { capture: true });
       window.removeEventListener('portfolio:laptop-demo-back', onDemoBack);
     };
-  }, [onClose]);
+  }, [embedded, onClose]);
 
   const copyPremadeFitnessGoal = useCallback(async () => {
     try {
@@ -185,10 +188,12 @@ export function JimBoDemoApp({ onClose }: Props) {
 
   return (
     <div
-      className="jimbo-demo-overlay"
-      data-laptop-demo-overlay="true"
-      role="dialog"
-      aria-modal="true"
+      className={`jimbo-demo-overlay ${embedded ? 'project-demo--embedded' : ''}`}
+      ref={dialogRef}
+      tabIndex={-1}
+      data-laptop-demo-overlay={embedded ? undefined : 'true'}
+      role={embedded ? 'region' : 'dialog'}
+      aria-modal={embedded ? undefined : true}
       aria-label="JimBo_demo.exe fitness demo"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {

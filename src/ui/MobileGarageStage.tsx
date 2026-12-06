@@ -1,21 +1,36 @@
 import { Canvas } from '@react-three/fiber';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { ItemId, portfolioItems } from '../data/portfolioItems';
 import { GarageScene } from '../scene/GarageScene';
 import { CanvasErrorBoundary } from './CanvasErrorBoundary';
 import { DetailHud, type ProjectsModelFocus } from './DetailHud';
+import { useReducedMotion } from '../lib/useReducedMotion';
 
 export default function MobileGarageStage({
   activeId,
   onBackToList,
+  showStory = true,
+  onCloseStory,
 }: {
   activeId: ItemId;
   onBackToList: () => void;
+  showStory?: boolean;
+  onCloseStory?: () => void;
 }) {
   const [hoveredId, setHoveredId] = useState<ItemId | null>(null);
   const [projectsModelFocus, setProjectsModelFocus] = useState<ProjectsModelFocus>(null);
+  const reducedMotion = useReducedMotion();
 
   const handleHudBack = useCallback(() => {
+    if (showStory && onCloseStory) {
+      onCloseStory();
+      return;
+    }
+    const projectBack = document.querySelector<HTMLButtonElement>('.project-explorer__back:not(:disabled)');
+    if (projectBack?.getClientRects().length) {
+      projectBack.click();
+      return;
+    }
     if (document.querySelector('[data-laptop-demo-overlay="true"]')) {
       window.dispatchEvent(new CustomEvent('portfolio:laptop-demo-back'));
       return;
@@ -26,26 +41,30 @@ export default function MobileGarageStage({
       return;
     }
     onBackToList();
-  }, [activeId, onBackToList, projectsModelFocus]);
+  }, [activeId, onBackToList, onCloseStory, projectsModelFocus, showStory]);
+
+  useEffect(() => {
+    setProjectsModelFocus(null);
+    setHoveredId(null);
+  }, [activeId]);
 
   useEffect(() => {
     if (activeId === 'projects' && projectsModelFocus === 'arc') {
       document.title = 'Real Life Iron Man Arc Reactor | Garage Portfolio';
-    } else if (activeId === 'projects' && projectsModelFocus === 'fusion') {
-      document.title = 'DIY Nuclear Fusion Lamp | Garage Portfolio';
+
     } else {
       document.title = `${portfolioItems[activeId].name} | Garage Portfolio`;
     }
   }, [activeId, projectsModelFocus]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.body.classList.add('mobile-garage');
     return () => document.body.classList.remove('mobile-garage');
   }, []);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
+      if (event.key === 'Escape' && !event.defaultPrevented && !(event.target instanceof HTMLSelectElement)) {
         handleHudBack();
       }
     };
@@ -58,8 +77,8 @@ export default function MobileGarageStage({
       <CanvasErrorBoundary>
         <Canvas
           shadows
-          frameloop="always"
-          dpr={[1, 1.25]}
+          frameloop="demand"
+          dpr={activeId === 'laptop' ? [1.5, 2] : [1, 1.25]}
           style={{ position: 'relative', zIndex: 0 }}
           gl={{ antialias: true, alpha: false, powerPreference: 'low-power' }}
           onPointerMissed={() => {
@@ -67,11 +86,12 @@ export default function MobileGarageStage({
               setProjectsModelFocus(null);
               return;
             }
-            onBackToList();
+            if (!onCloseStory) onBackToList();
           }}
         >
           <GarageScene
             soloId={activeId}
+            reducedMotion={reducedMotion}
             activeId={activeId}
             cameraDebugEnabled={false}
             hoveredId={hoveredId}
@@ -84,7 +104,9 @@ export default function MobileGarageStage({
           />
         </Canvas>
       </CanvasErrorBoundary>
-      <DetailHud activeId={activeId} projectsModelFocus={projectsModelFocus} onBack={handleHudBack} />
+      <div id="garage-story" hidden={!showStory}>
+        {showStory && <DetailHud activeId={activeId} projectsModelFocus={projectsModelFocus} onBack={handleHudBack} />}
+      </div>
     </div>
   );
 }

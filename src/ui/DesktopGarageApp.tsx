@@ -1,7 +1,7 @@
 import { Canvas } from '@react-three/fiber';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ItemId, portfolioItems } from '../data/portfolioItems';
-import { preloadHandLandmarkerAssets } from '../hand/preloadHandLandmarker';
+import { SceneLoading } from './SceneLoading';
 import { GarageScene } from '../scene/GarageScene';
 import { useHandUiStore } from '../stores/handUiStore';
 import { usePointerStore } from '../stores/pointerStore';
@@ -13,20 +13,18 @@ import { MousePointerSync } from './MousePointerSync';
 import { clearHandPointerHover, useSyntheticHandPointer } from './syntheticHandPointer';
 import { VirtualCursor } from './VirtualCursor';
 
-export default function DesktopGarageApp() {
+type Props = { onReturnToPortfolio: () => void };
+
+export default function DesktopGarageApp({ onReturnToPortfolio }: Props) {
   const [activeId, setActiveId] = useState<ItemId | null>(null);
   const [hoveredId, setHoveredId] = useState<ItemId | null>(null);
   const handMode = useHandUiStore((s) => s.handMode);
   const setHandMode = useHandUiStore((s) => s.setHandMode);
-  const [showWelcome, setShowWelcome] = useState(true);
-  const [showHandInstructions, setShowHandInstructions] = useState(false);
-  const [warmRender, setWarmRender] = useState(true);
-  const welcomeReadyAt = useRef(Date.now() + 650);
-  const welcomePointerArmed = useRef(false);
+  const [showHandInstructions, setShowHandInstructions] = useState(true);
+  const [cameraError, setCameraError] = useState<string | null>(null);
 
-  const [projectsModelFocus, setProjectsModelFocus] = useState<'arc' | 'fusion' | null>(null);
+  const [projectsModelFocus, setProjectsModelFocus] = useState<'arc' | null>(null);
   const [hintOutlineUntilMs, setHintOutlineUntilMs] = useState<number | null>(null);
-
   const activeItem = activeId ? portfolioItems[activeId] : null;
 
   const clearDetail = useCallback(() => {
@@ -36,76 +34,39 @@ export default function DesktopGarageApp() {
   }, []);
 
   const handleHudBack = useCallback(() => {
+    const folderBack = document.querySelector<HTMLButtonElement>('.project-explorer [aria-label="Back to project folder"]');
+    if (folderBack && folderBack.getClientRects().length) {
+      folderBack.click();
+      return;
+    }
     if (document.querySelector('[data-laptop-demo-overlay="true"]')) {
       window.dispatchEvent(new CustomEvent('portfolio:laptop-demo-back'));
       return;
     }
-    if (activeId === 'projects' && projectsModelFocus) {
-      setProjectsModelFocus(null);
-      setHoveredId(null);
-      return;
-    }
     clearDetail();
-  }, [activeId, projectsModelFocus, clearDetail]);
+  }, [clearDetail]);
 
-  const completeWelcome = useCallback(
-    (useHand: boolean) => {
-      if (Date.now() < welcomeReadyAt.current || !welcomePointerArmed.current) {
-        return;
-      }
-      welcomePointerArmed.current = false;
-      setShowWelcome(false);
-      if (useHand) {
-        setHandMode(true);
-        setShowHandInstructions(true);
-      }
-    },
-    [setHandMode],
-  );
-
-  const armWelcomeChoice = useCallback(() => {
-    if (Date.now() >= welcomeReadyAt.current) {
-      welcomePointerArmed.current = true;
-    }
-  }, []);
-
-  const armFunWayChoice = useCallback(() => {
-    preloadHandLandmarkerAssets();
-    armWelcomeChoice();
-  }, [armWelcomeChoice]);
-
-  const boringWayOpenResume = useCallback(() => {
-    const a = document.createElement('a');
-    a.href = `${import.meta.env.BASE_URL}phil-resume.pdf`;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.click();
-    completeWelcome(false);
-  }, [completeWelcome]);
-
-  const dismissHandInstructions = useCallback(() => {
-    setShowHandInstructions(false);
+  const returnToPortfolio = useCallback(() => {
     setHandMode(false);
-  }, [setHandMode]);
+    onReturnToPortfolio();
+  }, [onReturnToPortfolio, setHandMode]);
 
   const beginHandMode = useCallback(() => {
+    setCameraError(null);
+    usePointerStore.getState().setVisible(false);
     setShowHandInstructions(false);
-  }, []);
-
-  const openFunWayInstructions = useCallback(() => {
-    preloadHandLandmarkerAssets();
     setHandMode(true);
-    setShowHandInstructions(true);
   }, [setHandMode]);
 
-  useEffect(() => {
-    if (showWelcome) {
-      return undefined;
-    }
-    setWarmRender(true);
-    const id = window.setTimeout(() => setWarmRender(false), 25000);
-    return () => window.clearTimeout(id);
-  }, [showWelcome]);
+  const useCursor = useCallback(() => {
+    setHandMode(false);
+    setShowHandInstructions(false);
+  }, [setHandMode]);
+
+  const handleCameraError = useCallback((message: string) => {
+    setCameraError(message);
+    setHandMode(false);
+  }, [setHandMode]);
 
   useEffect(() => {
     if (hintOutlineUntilMs == null) {
@@ -117,6 +78,7 @@ export default function DesktopGarageApp() {
   }, [hintOutlineUntilMs]);
 
   const onSynthetic = useSyntheticHandPointer();
+  useEffect(() => () => { useHandUiStore.getState().setHandMode(false); }, []);
   useEffect(() => {
     document.body.classList.toggle('hand-mode', handMode);
     return () => document.body.classList.remove('hand-mode');
@@ -158,87 +120,36 @@ export default function DesktopGarageApp() {
     }
     if (activeId === 'projects' && projectsModelFocus === 'arc') {
       document.title = 'Real Life Iron Man Arc Reactor | Garage Portfolio';
-    } else if (activeId === 'projects' && projectsModelFocus === 'fusion') {
-      document.title = 'DIY Nuclear Fusion Lamp | Garage Portfolio';
+
     } else {
       document.title = `${activeItem.name} | Garage Portfolio`;
     }
   }, [activeItem, activeId, projectsModelFocus]);
 
+  if (showHandInstructions) {
+    return <HandInstructionsModal onBegin={beginHandMode} onUseCursor={useCursor} onDismiss={returnToPortfolio} />;
+  }
+
   const canvasDpr: [number, number] = handMode
-    ? [1, 1.5]
-    : activeId === 'projects' && (projectsModelFocus === 'arc' || projectsModelFocus === 'fusion')
+    ? [1, 1.25]
+    : activeId === 'projects' && projectsModelFocus === 'arc'
       ? [1, 1.25]
       : [1.25, 2];
 
   return (
-    <div className="app-shell">
-      {showWelcome ? (
-        <div
-          className="welcome-gate"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="welcome-gate-title"
-        >
-          <div className="welcome-gate__backdrop" aria-hidden="true" />
-          <div className="welcome-gate__card">
-            <h1 id="welcome-gate-title" className="welcome-gate__title">
-              Welcome to Phil&apos;s Garage!
-            </h1>
-            <p className="welcome-gate__body">
-              This is Philemon&apos;s portfolio shown in a more fun and personal way. Hope you enjoy!
-            </p>
-            <div className="welcome-gate__actions">
-              <button
-                type="button"
-                className="welcome-gate__btn clickable-hover"
-                onPointerDown={armFunWayChoice}
-                onClick={() => completeWelcome(true)}
-              >
-                Fun Way
-              </button>
-              <button
-                type="button"
-                className="welcome-gate__btn clickable-hover"
-                onPointerDown={armWelcomeChoice}
-                onClick={() => completeWelcome(false)}
-              >
-                Normal Way
-              </button>
-              <button
-                type="button"
-                className="welcome-gate__btn clickable-hover"
-                onPointerDown={armWelcomeChoice}
-                onClick={boringWayOpenResume}
-              >
-                Boring Way
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {showHandInstructions && !showWelcome ? (
-        <div
-          className="hand-instructions-backdrop-layer"
-          aria-hidden="true"
-          onMouseDown={() => dismissHandInstructions()}
-        />
-      ) : null}
-
+    <div className="app-shell app-shell--portfolio4">
+      <button className="experience-menu-return" type="button" onClick={returnToPortfolio}>
+        <span aria-hidden="true">←</span> Portfolio
+      </button>
       <CanvasErrorBoundary>
         <Canvas
           shadows
-          frameloop={handMode || warmRender ? 'always' : 'demand'}
+          frameloop={handMode ? 'always' : 'demand'}
           dpr={canvasDpr}
           style={{ position: 'relative', zIndex: 0 }}
           gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
           onPointerMissed={() => {
-            if (activeId === 'projects' && projectsModelFocus) {
-              setProjectsModelFocus(null);
-              return;
-            }
-            clearDetail();
+            if (activeId !== 'laptop') clearDetail();
           }}
         >
           <GarageScene
@@ -247,7 +158,7 @@ export default function DesktopGarageApp() {
             hoveredId={hoveredId}
             onHoverChange={setHoveredId}
             onCameraPoseChange={() => {}}
-            onSelect={setActiveId}
+            onSelect={id => { if (activeId !== 'laptop') setActiveId(id); }}
             projectsModelFocus={projectsModelFocus}
             onProjectsModelSelect={setProjectsModelFocus}
             hintOutlineUntilMs={hintOutlineUntilMs}
@@ -255,59 +166,24 @@ export default function DesktopGarageApp() {
         </Canvas>
       </CanvasErrorBoundary>
 
+      <SceneLoading />
       <DetailHud activeId={activeId} projectsModelFocus={projectsModelFocus} onBack={handleHudBack} />
 
-      {!showWelcome ? (
-        <div
-          className={
-            handMode && showHandInstructions
-              ? 'hand-mode-dock hand-mode-dock--above-instructions-dim'
-              : 'hand-mode-dock'
-          }
-        >
-          {handMode ? (
-            <div className="hand-mode-funway-stack">
-              <HudCamera
-                onSynthetic={onSynthetic}
-                onFistBack={handleHudBack}
-                onExitToNormalWay={() => setHandMode(false)}
-              />
-              <button
-                type="button"
-                className="hud-funway-btn clickable-hover"
-                onClick={() => setHintOutlineUntilMs(Date.now() + 1000)}
-                title="Show clickable objects briefly"
-              >
-                Hint
-              </button>
-            </div>
-          ) : !showHandInstructions ? (
-            <>
-              <button
-                type="button"
-                className="hud-funway-btn clickable-hover"
-                onClick={openFunWayInstructions}
-                aria-pressed={false}
-                title="Fun Way (hand & camera)"
-              >
-                Fun Way
-              </button>
-              <button
-                type="button"
-                className="hud-funway-btn clickable-hover"
-                onClick={() => setHintOutlineUntilMs(Date.now() + 1000)}
-                title="Show clickable objects briefly"
-              >
-                Hint
-              </button>
-            </>
-          ) : null}
+      <div className="hand-mode-dock">
+        <div className="hand-mode-funway-stack">
+          {handMode ? <HudCamera
+            onSynthetic={onSynthetic}
+            onFistBack={handleHudBack}
+            onUseCursor={useCursor}
+            onCameraError={handleCameraError}
+          /> : <>
+            <button type="button" className="hud-funway-btn clickable-hover" onClick={beginHandMode}>Use Hand Control</button>
+            {cameraError && <p className="garage-camera-error" role="status">{cameraError}</p>}
+          </>}
+          <button type="button" className="hud-funway-btn clickable-hover" onClick={() => setHintOutlineUntilMs(Date.now() + 1000)} title="Highlight the nine interactive objects">Show objects</button>
         </div>
-      ) : null}
+      </div>
 
-      {showHandInstructions && !showWelcome ? (
-        <HandInstructionsModal onBegin={beginHandMode} onDismiss={dismissHandInstructions} />
-      ) : null}
       <VirtualCursor />
       <MousePointerSync />
     </div>

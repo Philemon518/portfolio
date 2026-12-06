@@ -1,0 +1,79 @@
+.harbour-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+  background: #152838;
+}
+.harbour-sky {
+  position: absolute;
+  inset: -2%;
+  width: 104%;
+  height: 104%;
+}
+.harbour-stars {
+  position: absolute;
+  width: 100%;
+  height: 55%;
+  shape-rendering: crispEdges;
+  transform: translateY(calc(var(--passage, 0) * -1.5svh));
+}
+.harbour-sun {
+  position: absolute;
+  top: 42%;
+  left: 77%;
+  width: clamp(64px, 8.2vw, 154px);
+  aspect-ratio: 1;
+  shape-rendering: crispEdges;
+  transform: translate(-50%, calc(var(--passage, 0) * 2svh));
+}
+.harbour-landscape {
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
+  width: max(100%, 150svh);
+  max-width: none;
+  height: 59%;
+  overflow: visible;
+  transform: translateX(-50%);
+}
+.harbour-ridge-far { transform: translateY(calc(var(--passage, 0) * 1.2svh)); }
+.harbour-ridge-near { transform: translateY(calc(var(--passage, 0) * 3.1svh)); }
+.harbour-city, .harbour-water { transform: translateY(calc(var(--passage, 0) * 6.8svh)); }
+.harbour-ferry {
+  position: absolute;
+  left: 22%;
+  bottom: 10.5%;
+  width: clamp(66px, 10vw, 180px);
+  shape-rendering: crispEdges;
+  transform: translate(calc(var(--passage, 0) * 7vw), calc(var(--passage, 0) * 8svh));
+  animation: harbour-crossing 45s linear infinite alternate;
+}
+@keyframes harbour-crossing {
+  from { translate: -2vw 0; }
+  to { translate: 5vw 0; }
+}
+@media (max-aspect-ratio: 4/5) {
+  .harbour-landscape { height: 54%; }
+  .harbour-sun { top: 47%; left: 79%; }
+  .harbour-stars { height: 26%; }
+  .harbour-ferry { left: 13%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .harbour-art *, .harbour-art g { animation: none; }
+  .harbour-stars, .harbour-ridge-far, .harbour-ridge-near, .harbour-water, .harbour-city, .harbour-ferry { transform: none; }
+  .harbour-sun { transform: translateX(-50%); }
+}
+
+.harbour-glitch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  pointer-events: none;
+}
+.harbour-tear-left { filter: brightness(.93) saturate(1.08); }
+.harbour-tear-right { filter: brightness(1.07) hue-rotate(-4deg); }
+.harbour-bits { filter: brightness(1.34) saturate(.92); }
