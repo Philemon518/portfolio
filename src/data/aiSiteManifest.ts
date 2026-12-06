@@ -68,7 +68,7 @@ export const AI_SITE_MANIFEST: AiSiteManifest = {
     purpose:
       'This is the personal portfolio of Philemon Weiming Mulunda. The scrolling portfolio presents selected work, tools, and experience. An optional 3D experience uses a Three.js garage where objects represent projects and stories.',
     interactionModel:
-      'The site opens on the scrolling portfolio. Project folders contain notes and demos, followed by the Skill Stack and experience timeline. On desktop, Get in touch lists email, LinkedIn, and GitHub and also opens the 3D garage. In Hand Control, move an open hand to aim, then tap thumb to index finger and release to click.',
+      'The site opens on the scrolling portfolio. Project folders contain notes and demos, followed by the Skill Stack and experience timeline. On mobile, Get in touch ends the portfolio with email, LinkedIn, and GitHub. On desktop, this section also opens the 3D garage. In Hand Control, move an open hand to aim, then tap thumb to index finger and release to click.',
     author: 'Philemon Weiming Mulunda',
     contact: {
       email: 'pwmulu25@stlawu.edu',

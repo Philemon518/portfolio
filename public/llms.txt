@@ -4,7 +4,7 @@
 
 ## What this site is
 
-The home page opens directly on the scrolling portfolio with project folders, the Skill Stack, and an experience timeline. On desktop, Get in touch lists email, LinkedIn, and GitHub and offers entry to a 3D garage with nine objects that represent projects, jobs, education, and stories. The introduction links to the résumé PDF.
+The home page opens directly on the scrolling portfolio with project folders, the Skill Stack, and an experience timeline. On phones and tablets, Get in touch ends the page with email, LinkedIn, and GitHub. On desktop, it also offers entry to a 3D garage with nine objects that represent projects, jobs, education, and stories. The introduction links to the résumé PDF.
 
 ## Author
 

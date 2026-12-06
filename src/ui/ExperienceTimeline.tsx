@@ -174,11 +174,13 @@ export default function ExperienceTimeline() {
                   </div>
                   <ul className="experience-stop__story">{item.story.map(point => <li key={point}>{point}</li>)}</ul>
                 </div>
-                {item.photo ? <figure className={item.logo ? 'experience-photo experience-photo--logo' : 'experience-photo'} style={item.logo && { maxWidth: item.logo.maxWidth }}>
-                  <img src={item.photo} alt={item.alt} width={item.logo?.width ?? 480} height={item.logo?.height ?? 300} loading="lazy" />
-                  {item.caption && <figcaption>{item.caption}</figcaption>}
-                </figure> : item.title === 'BCC STI' ?
-                  <figure className="experience-stat"><div className="experience-stat__crowd" aria-hidden="true" /><strong>10,000</strong><figcaption>Attendees at the largest events</figcaption></figure> : null}
+                <div className="experience-stop__media">
+                  {item.photo ? <figure className={item.logo ? 'experience-photo experience-photo--logo' : 'experience-photo'} style={item.logo && { maxWidth: item.logo.maxWidth }}>
+                    <img src={item.photo} alt={item.alt} width={item.logo?.width ?? 480} height={item.logo?.height ?? 300} loading="lazy" />
+                    {item.caption && <figcaption>{item.caption}</figcaption>}
+                  </figure> : item.title === 'BCC STI' ?
+                    <figure className="experience-stat"><div className="experience-stat__crowd" aria-hidden="true" /><strong>10,000</strong><figcaption>Attendees at the largest events</figcaption></figure> : null}
+                </div>
               </li>)}
             </ol>
           </div>

@@ -1,7 +1,7 @@
 import { AI_SITE_MANIFEST } from '../data/aiSiteManifest';
 import '../styles-portfolio-contact.css';
 
-type Props = { onEnterGarage: () => void };
+type Props = { onEnterGarage?: () => void };
 
 const { author, contact } = AI_SITE_MANIFEST.siteOverview;
 const channels = [
@@ -17,7 +17,7 @@ const wavePath = `M0 20${pixelWave}V46H0Z`;
 
 export default function PortfolioContact({ onEnterGarage }: Props) {
   return (
-    <footer id="contact" tabIndex={-1} data-scene className="scroll-footer portfolio-contact" aria-labelledby="scroll-contact-title">
+    <footer id="contact" tabIndex={-1} data-scene className={`scroll-footer portfolio-contact${onEnterGarage ? '' : ' portfolio-contact--mobile'}`} aria-labelledby="scroll-contact-title">
       <div className="scroll-footer__body portfolio-contact__layout">
         <h2 id="scroll-contact-title" className="scene-reveal" data-reveal>Get in <br /><em>touch.</em></h2>
 
@@ -32,13 +32,13 @@ export default function PortfolioContact({ onEnterGarage }: Props) {
           ))}
         </ul>
 
-        <section className="portfolio-contact__invitation scene-reveal" data-reveal data-delay=".16" aria-labelledby="garage-invite">
+        {onEnterGarage && <section className="portfolio-contact__invitation scene-reveal" data-reveal data-delay=".16" aria-labelledby="garage-invite">
           <h3 id="garage-invite">Literally.</h3>
           <p>Use your hand and webcam to explore my 3D garage. Open my laptop to try a project, or take a closer look at the CR-V I restored.</p>
           <button className="portfolio-contact__enter" type="button" onClick={onEnterGarage}>
             Enter the 3D garage<span aria-hidden="true">→</span>
           </button>
-        </section>
+        </section>}
       </div>
       <div className="scroll-footer__water" aria-hidden="true">
         {['far', 'near'].map((layer) => (

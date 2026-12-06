@@ -10,7 +10,7 @@ import PortfolioContact from './PortfolioContact';
 import ExperienceTimeline from './ExperienceTimeline';
 import { ProjectsScene, StackScene } from './WorkScenes';
 
-type Props = { returnDistanceFromBottom: number | null; onEnterGarage: () => void };
+type Props = { returnDistanceFromBottom: number | null; onEnterGarage?: () => void };
 const navGroups = [
   [['intro', 'Intro'], ['projects', 'Projects']],
   [['stack', 'Skill Stack'], ['experience', 'Experience'], ['contact', 'Contact']],

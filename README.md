@@ -1,6 +1,6 @@
 # Garage Portfolio (hand UI)
 
-On desktop, the site opens on Philemon Weiming Mulunda’s scrolling portfolio. Get in touch also opens the 3D garage with hand or cursor controls. Phones and tablets open the existing mobile portfolio.
+The site opens on Philemon Weiming Mulunda’s scrolling portfolio. On phones and tablets, Get in touch ends the page with email, LinkedIn, and GitHub. On desktop, visitors can also enter the 3D garage using hand controls or a cursor.
 
 **Git LFS:** `public/models/*.glb` are tracked with [Git LFS](https://git-lfs.com/) (GitHub’s 100 MB blob limit). Install Git LFS (`brew install git-lfs` / package manager, then `git lfs install`) before cloning so models are real files, not pointer stubs. Railway and other hosts must enable LFS when cloning the repo.
 

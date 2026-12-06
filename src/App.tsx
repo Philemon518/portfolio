@@ -4,7 +4,6 @@ import { useMediaQuery } from './lib/useReducedMotion';
 import { ExperienceLoading } from './ui/ExperienceLoading';
 import ScrollPortfolio from './ui/ScrollPortfolio';
 
-const MobilePortfolio = lazy(() => import('./ui/MobilePortfolio').then(module => ({ default: module.MobilePortfolio })));
 const DesktopGarageApp = lazy(() => import('./ui/DesktopGarageApp'));
 
 function App() {
@@ -17,12 +16,7 @@ function App() {
     if (!garageAvailable) setGarageOpen(false);
   }, [garageAvailable]);
 
-  if (!garageAvailable) {
-    return <Suspense fallback={<div className="mobile-stage-fallback" role="status">Loading portfolio…</div>}>
-      <MobilePortfolio />
-    </Suspense>;
-  }
-  if (garageOpen) {
+  if (garageAvailable && garageOpen) {
     return (
       <Suspense fallback={<ExperienceLoading />}>
         <DesktopGarageApp onReturnToPortfolio={() => setGarageOpen(false)} />
@@ -38,7 +32,7 @@ function App() {
   return (
     <ScrollPortfolio
       returnDistanceFromBottom={returnDistance.current}
-      onEnterGarage={enterGarage}
+      onEnterGarage={garageAvailable ? enterGarage : undefined}
     />
   );
 }
