@@ -103,6 +103,7 @@ function goToSection(id: string) {
 export default function ScrollPortfolio({ returnDistanceFromBottom, onEnterGarage }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [openProject, setOpenProject] = useState<ProjectId | null>(null);
+  const mobileLayout = !onEnterGarage;
   useLayoutEffect(() => {
     document.title = 'Philemon Weiming Mulunda — Portfolio';
     const garageButton = root.current?.querySelector<HTMLButtonElement>('.portfolio-contact__enter');
@@ -151,11 +152,12 @@ export default function ScrollPortfolio({ returnDistanceFromBottom, onEnterGarag
         </section>
         </div>
         <div className="scene-hold scene-hold--intro">
-        <section id="intro" data-scene className="scroll-intro" aria-labelledby="scroll-intro-title" tabIndex={-1}>
+        <section id="intro" data-scene className={mobileLayout ? 'scroll-intro scroll-intro--mobile' : 'scroll-intro'} aria-labelledby="scroll-intro-title" tabIndex={-1}>
           <div className="scroll-intro__inner">
             <div className="scroll-intro__copy">
               <p className="scene-overline scene-reveal" data-reveal>Introduction</p>
               <h2 className="scene-reveal" data-reveal data-delay=".06" id="scroll-intro-title">Hi, I’m <em>Phil.</em></h2>
+              {mobileLayout && <IntroBadge />}
               <div className="scroll-intro__bio scene-reveal" data-reveal data-delay=".13">
                 <p>I am a rising junior and UWC Scholar at St. Lawrence University, double majoring in Physics and Computer Science. Growing up in Hong Kong with Chinese and Zambian heritage, interning in Norway, and pursuing my education in the United States have shaped my global perspective and adaptability.</p>
                 <p>I am passionate about technology, business strategy, and sustainability. I like to approach complex problems from first principles, combining technical expertise with strategic thinking to identify opportunities, challenge conventional approaches, and improve efficiency through innovation.</p>
@@ -166,14 +168,14 @@ export default function ScrollPortfolio({ returnDistanceFromBottom, onEnterGarag
                 Resume <span aria-hidden="true">↗</span>
               </button>
             </div>
-            <IntroBadge />
+            {!mobileLayout && <IntroBadge />}
           </div>
         </section>
         </div>
       </div>
       <div className="scene-hold"><ProjectsScene onOpen={setOpenProject} /></div>
       <div className="scene-hold"><StackScene /></div>
-      <ExperienceTimeline />
+      <ExperienceTimeline mobileLayout={mobileLayout} />
     </main>
 
     <div className="scene-hold"><PortfolioContact onEnterGarage={onEnterGarage} /></div>

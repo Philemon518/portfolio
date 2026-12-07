@@ -277,3 +277,22 @@
   .experience-stop:last-child .experience-photo { justify-self: start; width: min(100%, 22svh); }
   .experience-stop:last-child .experience-photo img { max-height: 15svh; object-fit: contain; }
 }
+
+.experience-stop[data-title-logo] {
+  grid-template: auto / minmax(0, 1fr);
+  align-content: start;
+}
+.experience-stop[data-title-logo] .experience-stop__copy { display: block; }
+.experience-stop[data-title-logo] h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.experience-stop[data-title-logo] h3 img {
+  display: block;
+  flex: none;
+  width: clamp(42px, 12vw, 64px);
+  height: auto;
+}
+.experience-stop[data-title-logo] .experience-stop__story { max-width: none; margin-block-start: 9px; }

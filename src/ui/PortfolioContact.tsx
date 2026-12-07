@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { AI_SITE_MANIFEST } from '../data/aiSiteManifest';
 import '../styles-portfolio-contact.css';
 
@@ -16,6 +17,27 @@ const pixelWave = Array.from({ length: 161 }, (_, i) =>
 const wavePath = `M0 20${pixelWave}V46H0Z`;
 
 export default function PortfolioContact({ onEnterGarage }: Props) {
+  const water = useRef<HTMLDivElement>(null);
+  const mobile = !onEnterGarage;
+  useEffect(() => {
+    if (!mobile || !water.current) return;
+    const root = document.documentElement;
+    const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const originalColor = theme?.content;
+    const waterColor = getComputedStyle(root).getPropertyValue('--footer-water').trim();
+    // Safari can paint the browser theme beyond the document during an elastic pull.
+    function showWater(visible: boolean) {
+      root.toggleAttribute('data-footer-water', visible);
+      if (theme && originalColor !== undefined) theme.content = visible ? waterColor : originalColor;
+    }
+    const observer = new IntersectionObserver(([entry]) => showWater(entry.isIntersecting));
+    observer.observe(water.current);
+    return () => {
+      observer.disconnect();
+      showWater(false);
+    };
+  }, [mobile]);
+
   return (
     <footer id="contact" tabIndex={-1} data-scene className={`scroll-footer portfolio-contact${onEnterGarage ? '' : ' portfolio-contact--mobile'}`} aria-labelledby="scroll-contact-title">
       <div className="scroll-footer__body portfolio-contact__layout">
@@ -40,7 +62,7 @@ export default function PortfolioContact({ onEnterGarage }: Props) {
           </button>
         </section>}
       </div>
-      <div className="scroll-footer__water" aria-hidden="true">
+      <div className="scroll-footer__water" ref={water} aria-hidden="true">
         {['far', 'near'].map((layer) => (
           <svg key={layer} className={`scroll-footer__wave scroll-footer__wave--${layer}`} viewBox="0 0 640 46" preserveAspectRatio="none">
             <path d={wavePath} />

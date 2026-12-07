@@ -48,13 +48,14 @@ const milestones = [
       'Built Resume Agent in sophomore fall to give friends detailed, career-specific AI feedback on their resumes.',
     ],
     photo: '/posters/slu-campus-polaroid.png', alt: 'An aerial view of the St. Lawrence University campus in autumn', caption: 'St. Lawrence University, Canton',
+    mobileTitleLogo: '/posters/st-lawrence.png',
   },
 ];
 
 const last = milestones.length - 1;
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
-export default function ExperienceTimeline() {
+export default function ExperienceTimeline({ mobileLayout }: { mobileLayout: boolean }) {
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const windowFrame = useRef<HTMLDivElement>(null);
@@ -165,23 +166,26 @@ export default function ExperienceTimeline() {
           </nav>
           <div ref={windowFrame} className="experience-scene__window">
             <ol className="experience-strip" ref={strip} aria-label="Experience in chronological order">
-              {milestones.map(item => <li className="experience-stop" key={item.year}>
-                <div className="experience-stop__copy">
-                  <div className="experience-stop__heading">
-                    <p className="experience-stop__city">{item.city}</p>
-                    <h3>{item.title}</h3>
-                    <p className="experience-stop__role"><strong>{item.role}</strong><span>{item.dates}</span></p>
+              {milestones.map(item => {
+                const titleLogo = mobileLayout && item.mobileTitleLogo;
+                return <li className="experience-stop" key={item.year} data-title-logo={titleLogo ? '' : undefined}>
+                  <div className="experience-stop__copy">
+                    <div className="experience-stop__heading">
+                      <p className="experience-stop__city">{item.city}</p>
+                      <h3>{item.title}{titleLogo && <img src={titleLogo} width="64" height="64" loading="lazy" alt="" />}</h3>
+                      <p className="experience-stop__role"><strong>{item.role}</strong><span>{item.dates}</span></p>
+                    </div>
+                    <ul className="experience-stop__story">{item.story.map(point => <li key={point}>{point}</li>)}</ul>
                   </div>
-                  <ul className="experience-stop__story">{item.story.map(point => <li key={point}>{point}</li>)}</ul>
-                </div>
-                <div className="experience-stop__media">
-                  {item.photo ? <figure className={item.logo ? 'experience-photo experience-photo--logo' : 'experience-photo'} style={item.logo && { maxWidth: item.logo.maxWidth }}>
-                    <img src={item.photo} alt={item.alt} width={item.logo?.width ?? 480} height={item.logo?.height ?? 300} loading="lazy" />
-                    {item.caption && <figcaption>{item.caption}</figcaption>}
-                  </figure> : item.title === 'BCC STI' ?
-                    <figure className="experience-stat"><div className="experience-stat__crowd" aria-hidden="true" /><strong>10,000</strong><figcaption>Attendees at the largest events</figcaption></figure> : null}
-                </div>
-              </li>)}
+                  {!titleLogo && <div className="experience-stop__media">
+                    {item.photo ? <figure className={item.logo ? 'experience-photo experience-photo--logo' : 'experience-photo'} style={item.logo && { maxWidth: item.logo.maxWidth }}>
+                      <img src={item.photo} alt={item.alt} width={item.logo?.width ?? 480} height={item.logo?.height ?? 300} loading="lazy" />
+                      {item.caption && <figcaption>{item.caption}</figcaption>}
+                    </figure> : item.title === 'BCC STI' ?
+                      <figure className="experience-stat"><div className="experience-stat__crowd" aria-hidden="true" /><strong>10,000</strong><figcaption>Attendees at the largest events</figcaption></figure> : null}
+                  </div>}
+                </li>;
+              })}
             </ol>
           </div>
         </div>

@@ -1,3 +1,6 @@
+:root { --footer-water: #b4c9a1; }
+html[data-footer-water], html[data-footer-water] body { background: var(--footer-water); }
+
 .portfolio-contact__layout {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
@@ -72,6 +75,16 @@
   transform: translate(-1px, -1px);
   box-shadow: 4px 4px 0 #6e846d;
 }
+.scene-hold:has(> .portfolio-contact--mobile) {
+  background: var(--footer-water);
+  box-shadow: 0 3px var(--footer-water);
+}
+.scene-hold:has(> .portfolio-contact--mobile)::after { content: none; }
+.scene-hold > .portfolio-contact--mobile.scroll-footer {
+  position: relative;
+  top: auto;
+  min-height: 100dvh;
+}
 .portfolio-contact--mobile.scroll-footer {
   padding-block: max(64px, 10svh) max(90px, 17svh);
   padding-inline: max(7vw, env(safe-area-inset-left)) max(7vw, env(safe-area-inset-right));
@@ -87,7 +100,11 @@
 }
 .portfolio-contact--mobile .portfolio-contact__link { min-height: 44px; padding-inline: 15px; }
 .portfolio-contact--mobile .portfolio-contact__address { margin-top: 5px; }
-.portfolio-contact--mobile .scroll-footer__water { height: 14svh; }
+.portfolio-contact--mobile .scroll-footer__water {
+  height: 14svh;
+  background: linear-gradient(to top, var(--footer-water) 12%, transparent 12%);
+}
+.portfolio-contact--mobile .scroll-footer__wave { min-height: 0; }
 @media (orientation: portrait) {
   .portfolio-contact--mobile .portfolio-contact__channels { row-gap: clamp(28px, 5.8svh, 76px); }
 }
