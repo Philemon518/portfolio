@@ -35,7 +35,10 @@ const milestones = [
       'As CTO, I led development of the audio segmentation, sentence timing, and AI generation pipelines.',
       'Won first place at the Earlham College Hult Prize startup competition. We earned an invitation to the national competition in Boston and placed in the US top 30.',
     ],
-    photo: '/roya-link-logo.png', logo: { width: 172, height: 172, maxWidth: 150 }, alt: 'Roya Link logo', caption: 'Roya Link',
+    logos: [
+      { src: '/roya-link-logo.png', caption: 'Roya Link' },
+      { src: '/hult-prize.png', caption: 'Hult Prize' },
+    ],
   },
   {
     year: 'Aug 2025', dates: 'Expected May 2029', city: 'Canton, New York',
@@ -178,6 +181,14 @@ export default function ExperienceTimeline({ mobileLayout }: { mobileLayout: boo
                     <ul className="experience-stop__story">{item.story.map(point => <li key={point}>{point}</li>)}</ul>
                   </div>
                   {!titleLogo && <div className="experience-stop__media">
+                    {item.logos && <div className="experience-logos">
+                      {item.logos.map(logo => (
+                        <figure className="experience-photo" key={logo.src}>
+                          <img src={logo.src} alt="" loading="lazy" />
+                          <figcaption>{logo.caption}</figcaption>
+                        </figure>
+                      ))}
+                    </div>}
                     {item.photo ? <figure className={item.logo ? 'experience-photo experience-photo--logo' : 'experience-photo'} style={item.logo && { maxWidth: item.logo.maxWidth }}>
                       <img src={item.photo} alt={item.alt} width={item.logo?.width ?? 480} height={item.logo?.height ?? 300} loading="lazy" />
                       {item.caption && <figcaption>{item.caption}</figcaption>}

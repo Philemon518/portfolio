@@ -296,3 +296,30 @@
   height: auto;
 }
 .experience-stop[data-title-logo] .experience-stop__story { max-width: none; margin-block-start: 9px; }
+
+.experience-logos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 2vw, 24px);
+  justify-self: center;
+  width: min(96%, 324px);
+}
+.experience-logos .experience-photo:first-child { transform: rotate(-2.5deg); }
+.experience-stop__media .experience-logos .experience-photo {
+  width: 100%;
+  max-width: 150px;
+  aspect-ratio: auto;
+  padding: 6px;
+}
+.experience-stop__media .experience-logos img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  max-height: none;
+  object-fit: cover;
+}
+.experience-logos figcaption { position: static; margin: 6px 0 2px; }
+@media (orientation: portrait) {
+  .experience-stop:has(.experience-logos) { grid-template-rows: auto minmax(145px, 1fr); }
+  .experience-logos { width: min(94cqw, calc(200cqh - 76px), 324px); }
+}
